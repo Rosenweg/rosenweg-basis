@@ -318,6 +318,11 @@ void main() {
       addTearDown(f.dispose);
       await s.starten();
       await _bis(() => t.aufrufe >= 2);
+      TestWidgetsFlutterBinding.ensureInitialized();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(RosenwegPlattform.kanal, (_) async => null);
+      addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(RosenwegPlattform.kanal, null));
       await s.abmelden();
       final n = t.aufrufe;
       await Future<void>.delayed(const Duration(milliseconds: 150));
