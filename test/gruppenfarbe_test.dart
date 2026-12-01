@@ -74,6 +74,18 @@ Future<void> _bis(bool Function() bedingung) async {
   }
 }
 
+/// Salz mit App-eigenem Pruefer (Hauswart aus /api/salz/ich = blau).
+RosenwegApp _salzMit(Future<RosenwegGruppe?> Function(RosenwegSitzung) p) => RosenwegApp(
+  kennung: 'ch.rosenweg4303.salz',
+  name: 'Rosenweg Salz',
+  ordner: 'rosenweg-salz',
+  beschreibung: '',
+  gruppe: RosenwegGruppe.bewohner,
+  farbGruppen: const {RosenwegGruppe.technik, RosenwegGruppe.verwaltung},
+  farbNurPruefer: true,
+  farbPruefer: p,
+);
+
 const _schnell = [Duration(milliseconds: 20), Duration(milliseconds: 40)];
 
 const _nurTechnik = RosenwegApp(
@@ -348,6 +360,68 @@ void main() {
       await _bis(() => f.value == RosenwegGruppe.bewohner);
       expect(f.value, RosenwegGruppe.bewohner);
       await _bis(() => speicher.lesen('gruppenfarbe').toString().isNotEmpty);
+    });
+  });
+
+  group('App-eigener Farb-Pruefer (Salz: Hauswart blau)', () {
+    test('Ausschuss und Verwaltung bleiben rot, Technik gruen, ohne den Pruefer zu fragen', () {
+      final app = _salzMit((_) async => null);
+      expect(gruppeAusRechten(app, _r(g: ['stweg3-ausschuss'])), RosenwegGruppe.bewohner);
+      expect(gruppeAusRechten(app, _r(g: ['verwaltung'])), RosenwegGruppe.bewohner);
+      expect(gruppeAusRechten(app, _r(g: ['technik'])), RosenwegGruppe.technik);
+    });
+
+    test('Pruefer sagt verwaltung: blau; sagt null: rot; Technik gruen ohne Aufruf', () async {
+      var aufrufe = 0;
+      var antwort = RosenwegGruppe.verwaltung;
+      final gruppen = ['r9-bewohner'];
+      final s = RosenwegSitzung(_salzMit((_) async {
+        aufrufe++;
+        return antwort;
+      }), transport: _Fest(() => _me(g: gruppen)));
+      final f = GruppenFarbe(s, speicher: AppSpeicher.imSpeicher(), neuVersuche: _schnell);
+      addTearDown(f.dispose);
+      await s.starten();
+      await _bis(() => f.value == RosenwegGruppe.verwaltung);
+      expect(f.value, RosenwegGruppe.verwaltung);
+      expect(aufrufe, 1);
+
+      gruppen
+        ..clear()
+        ..add('technik');
+      await s.rechte.laden(neu: true);
+      await _bis(() => f.value == RosenwegGruppe.technik);
+      expect(f.value, RosenwegGruppe.technik);
+      expect(aufrufe, 1);
+    });
+
+    test('Pruefer wirft: Neuversuch, danach die richtige Farbe', () async {
+      var aufrufe = 0;
+      final s = RosenwegSitzung(_salzMit((_) async {
+        if (++aufrufe < 3) throw const SocketException('Netz weg');
+        return RosenwegGruppe.verwaltung;
+      }), transport: _Fest(() => _me(g: ['r9-bewohner'])));
+      final f = GruppenFarbe(s, speicher: AppSpeicher.imSpeicher(), neuVersuche: _schnell);
+      addTearDown(f.dispose);
+      await s.starten();
+      await _bis(() => f.value == RosenwegGruppe.verwaltung);
+      expect(f.value, RosenwegGruppe.verwaltung);
+      expect(aufrufe, 3);
+    });
+
+    test('Pruefer-Farbe ausserhalb farbGruppen zaehlt nicht', () async {
+      final s = RosenwegSitzung(_salz, transport: _Fest(() => _me()));
+      final app = RosenwegApp(
+        kennung: 'x', name: 'X', ordner: 'x', beschreibung: '', gruppe: RosenwegGruppe.bewohner,
+        farbGruppen: const {RosenwegGruppe.technik}, farbPruefer: (_) async => RosenwegGruppe.verwaltung,
+      );
+      final s2 = RosenwegSitzung(app, transport: _Fest(() => _me()));
+      final f = GruppenFarbe(s2, speicher: AppSpeicher.imSpeicher(), neuVersuche: _schnell);
+      addTearDown(f.dispose);
+      addTearDown(s.dispose);
+      await s2.starten();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(f.value, RosenwegGruppe.bewohner);
     });
   });
 }

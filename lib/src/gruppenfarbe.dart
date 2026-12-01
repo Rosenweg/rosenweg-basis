@@ -45,7 +45,7 @@ RosenwegGruppe gruppeAusRechten(RosenwegApp app, Rechte? rechte) {
   final f = app.farbGruppen;
   final gruen = r.verwalter || r.darfEine(app.farbRechteTechnik);
   if (f.contains(RosenwegGruppe.technik) && gruen) return standard.max(RosenwegGruppe.technik);
-  if (f.contains(RosenwegGruppe.verwaltung)) {
+  if (f.contains(RosenwegGruppe.verwaltung) && !app.farbNurPruefer) {
     final blau = app.farbRechte.isEmpty ? r.gruppen.any(istAusschussOderVerwaltung) : r.darfEine(app.farbRechte);
     if (blau) return standard.max(RosenwegGruppe.verwaltung);
   }
@@ -93,6 +93,9 @@ class GruppenFarbe extends ValueNotifier<RosenwegGruppe> with WidgetsBindingObse
   final Duration auffrischenNach;
 
   Timer? _uhr;
+  Rechte? _prueferFuer; // Stand, zu dem [_prueferFarbe] gehoert
+  RosenwegGruppe? _prueferFarbe;
+  bool _prueferLaeuft = false;
   int _versuch = 0;
   Rechte? _gesehen;
   DateTime? _geladenUm;
@@ -162,8 +165,35 @@ class GruppenFarbe extends ValueNotifier<RosenwegGruppe> with WidgetsBindingObse
     _uhr = Timer(abstand, () {
       _uhr = null;
       final r = sitzung.rechte;
-      if (sitzung.phase == Phase.bereit && r.stand == null && !r.laedt) _laden();
+      if (sitzung.phase != Phase.bereit) return;
+      if (r.stand == null) {
+        if (!r.laedt) _laden();
+      } else {
+        _pruefen();
+      }
     });
+  }
+
+  /// App-eigene Pruefung ([RosenwegApp.farbPruefer]) zu [stand]; bis sie
+  /// antwortet, bleibt die bisherige (gemerkte) Farbe stehen.
+  void _prueferStarten(Future<RosenwegGruppe?> Function(RosenwegSitzung) p, Rechte stand) {
+    _prueferLaeuft = true;
+    () async {
+      try {
+        final x = await p(sitzung);
+        if (identical(sitzung.rechte.stand, stand)) {
+          _prueferFuer = stand;
+          _prueferFarbe = x;
+        }
+      } catch (e) {
+        Protokoll.schreiben('Gruppenfarbe: App-Pruefung fehlgeschlagen', e);
+        if (sitzung.phase == Phase.bereit) _neuVersuchPlanen();
+        return;
+      } finally {
+        _prueferLaeuft = false;
+      }
+      _pruefen();
+    }();
   }
 
   void _uhrStoppen() {
@@ -175,6 +205,7 @@ class GruppenFarbe extends ValueNotifier<RosenwegGruppe> with WidgetsBindingObse
     if (!wechselt) return;
     switch (sitzung.phase) {
       case Phase.abgemeldet || Phase.anmelden:
+        _prueferFuer = _prueferFarbe = null;
         _uhrStoppen();
         _versuch = 0;
         _setzen(_app.standardGruppe);
@@ -186,9 +217,20 @@ class GruppenFarbe extends ValueNotifier<RosenwegGruppe> with WidgetsBindingObse
             _gesehen = stand;
             _geladenUm = _jetzt();
           }
-          _uhrStoppen();
-          _versuch = 0;
-          _setzen(gruppeAusRechten(_app, stand));
+          final basis = gruppeAusRechten(_app, stand);
+          final p = _app.farbPruefer;
+          if (p == null || basis == RosenwegGruppe.technik) {
+            _uhrStoppen();
+            _versuch = 0;
+            _setzen(basis);
+          } else if (identical(_prueferFuer, stand)) {
+            _uhrStoppen();
+            _versuch = 0;
+            final x = _prueferFarbe;
+            _setzen(x != null && _app.farbGruppen.contains(x) ? basis.max(x) : basis);
+          } else if (!_prueferLaeuft) {
+            _prueferStarten(p, stand);
+          }
         } else if (!r.laedt) {
           if (r.fehler == null) {
             // Die App laedt die Rechte vielleicht erst spaeter (oder nie): die
