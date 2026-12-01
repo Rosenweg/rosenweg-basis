@@ -1,3 +1,16 @@
+## 0.11.0 – Meldungen am Computer bei geschlossener App
+
+Siehe `docs/desktop-meldungen.md`.
+
+- **`DesktopMeldungen`**: Schalter in den Einstellungen (`DesktopMeldungenSchalter`, Standard aus),
+  Start beim Anmelden (`Autostart`: Linux `.desktop`, Windows `HKCU\…\Run`; macOS: Hinweis),
+  Symbol im Infobereich (`tray_manager`), Fenster nur verstecken (`window_manager`),
+  Abfrage alle 15 Minuten bei verstecktem Fenster mit der vorhandenen `HintergrundAbfrage`.
+  Aus auf Telefonen, im Browser und an Stationen.
+- Linux braucht `libayatana-appindicator3-dev` (in `app.yml` und `beispiel.yml` ergaenzt).
+- `main(List<String> args)` und `DesktopMeldungen.einrichten(...)` in den Apps.
+- Beispiel-App: Seite „Meldungen“.
+
 ## 0.10.0 – Bausteine fuer den Desktop (Export, Druck, Mehrfachauswahl, Antrag)
 
 Siehe `docs/desktop-bausteine.md`.
