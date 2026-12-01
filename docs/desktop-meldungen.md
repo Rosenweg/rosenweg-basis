@@ -73,6 +73,11 @@ Beide Plugins sind MIT-lizenziert, also mit GPL-3.0 verträglich.
   mit der Erweiterung „AppIndicator“ (Ubuntu hat sie an, Debian-GNOME nicht). Ohne sichtbares
   Symbol würde man die App nicht mehr finden: Klappt das Einrichten des Symbols
   nicht, versteckt die App das Fenster nie.
+- **Linux, -Werror:** `tray_manager` ruft die veraltete `app_indicator_new` auf, Flutter baut Plugins
+  mit `-Werror`. Darum steht in `APPLY_STANDARD_SETTINGS` der `linux/CMakeLists.txt`
+  `target_compile_options(${TARGET} PRIVATE -Wno-error=deprecated-declarations)` (in `vorlage/linux` und
+  der Beispiel-App schon drin). Bestehende Apps müssen nichts tun: `app.yml` ergänzt die Zeile beim
+  Bauen, falls sie fehlt. Lokal baut eine App ohne die Zeile nicht – dann dieselbe Zeile eintragen.
 - Linux meldet keine Klicks auf das Symbol, nur das Menü geht.
 - **Windows:** Das Symbol braucht ICO; die App macht es zur Laufzeit aus `…-klein.png`
   (`icoAusPng`). Richtlinien, die `HKCU\…\Run` sperren, führen zu einer Meldung am Schalter;

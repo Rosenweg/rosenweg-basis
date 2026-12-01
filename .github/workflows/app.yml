@@ -370,6 +370,11 @@ jobs:
           $PUB_GET
           flutter analyze
           flutter test
+          # tray_manager (Desktop-Meldungen) nutzt eine veraltete AppIndicator-Funktion;
+          # Flutter baut Plugins mit -Werror. Aeltere App-Vorlagen ohne die Ausnahme ergaenzen.
+          if ! grep -q 'Wno-error=deprecated-declarations' linux/CMakeLists.txt; then
+            sed -i 's/target_compile_options(${TARGET} PRIVATE -Wall -Werror)/&\n  target_compile_options(${TARGET} PRIVATE -Wno-error=deprecated-declarations)/' linux/CMakeLists.txt
+          fi
           flutter build linux --release
 
       # Dasselbe .deb wie im Bau-Container (linux/paket/im-container.sh). Die
