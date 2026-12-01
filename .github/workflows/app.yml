@@ -1026,6 +1026,35 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # Sammel-Check "app / gate" fuer das Repository-Ruleset "CI vor Merge" (Auto-Merge von
+  # Bot-PRs): laeuft IMMER (auch bei reiner Doku, wo nur "version" laeuft) und ist nur gruen,
+  # wenn alle Bau-Jobs gruen oder uebersprungen sind. Fehlgeschlagen oder abgebrochen zaehlt
+  # nicht; "version" muss gelaufen sein. release/stationen/nachtrag gehoeren nicht dazu
+  # (nur nach Merge auf main).
+  gate:
+    needs: [version, wahl, linux, web, android, windows, macos, ios]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    env:
+      ERGEBNISSE: ${{ toJSON(needs) }}
+    steps:
+      - name: Ergebnisse pruefen
+        run: |
+          set -euo pipefail
+          echo "$ERGEBNISSE" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          schlecht=$(echo "$ERGEBNISSE" | jq -r 'to_entries[]
+            | select(.value.result != "success" and .value.result != "skipped")
+            | "\(.key)=\(.value.result)"')
+          if [ "$(echo "$ERGEBNISSE" | jq -r .version.result)" != "success" ]; then
+            schlecht="$schlecht version nicht erfolgreich"
+          fi
+          if [ -n "${schlecht// /}" ]; then
+            echo "::error::Nicht gruen: $schlecht"
+            exit 1
+          fi
+
   # Release, sobald Linux und Android durch sind. Windows/macOS/iOS kommen im
   # Job nachtrag dazu.
   release:
