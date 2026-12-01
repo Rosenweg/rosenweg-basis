@@ -342,6 +342,10 @@ PdfAnsicht(laden: …)     // eingebettet in eine eigene Seite
 
 `pdfrx` (PDFium) auf allen fünf Plattformen: Blättern mit Wischen/Rad, Zoom (zwei Finger, Strg+Rad, Knöpfe, Strg/Cmd +/−), „Seite 2 von 5“ mit Vor/Zurück, Bild auf/ab, Pos1/Ende; in `PdfSeite` dazu Speichern und Teilen. Laden mit dem Token der Anmeldung, Fehler mit „Nochmals“.
 
+### Export, Druck, Mehrfachauswahl, Anträge
+
+`ExportMenue` (CSV für Excel – UTF-8 mit BOM, Semikolon – und PDF zum Drucken/Speichern) für jede Liste, `MehrfachAuswahlFeld` (mehrere aus langer Liste, mit Suche), `AntragBereich` (Formular + Statusliste). Alles Weitere, mit Code: [docs/desktop-bausteine.md](docs/desktop-bausteine.md).
+
 ### Diagramme
 
 ```dart
@@ -587,6 +591,7 @@ Dasselbe läuft bei jedem Push und PR in `.github/workflows/pruefen.yml` auf ein
 | [docs/entwickeln.md](docs/entwickeln.md) | Beispiel, öffentliche API im Detail mit Herkunft |
 | [docs/bedienung.md](docs/bedienung.md) | Bedienung, gleich in allen Apps |
 | [docs/anmeldeschirm.md](docs/anmeldeschirm.md) | Anmeldeschirm je Plattform (Karte, Konto, QR), Karten-Sitzung, was die Apps einrichten |
+| [docs/desktop-bausteine.md](docs/desktop-bausteine.md) | CSV-Export, PDF/Druck, Mehrfachauswahl mit Suche, Antragsformular mit Statusliste |
 | [docs/web.md](docs/web.md) | Web-Version unter rosenweg4303.ch/app/<kurzname>/ mit der Anmeldung der Website; Bau, Ausrollen, weitere Apps umstellen |
 | [docs/authentik.md](docs/authentik.md) | was in Authentik eingetragen sein muss, Kerberos |
 | [docs/geteilte-telefone.md](docs/geteilte-telefone.md) | Schnittstelle zu Rosenweg Gerät, Personenwechsel |

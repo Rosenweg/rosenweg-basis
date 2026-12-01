@@ -1,3 +1,19 @@
+## 0.10.0 – Bausteine fuer den Desktop (Export, Druck, Mehrfachauswahl, Antrag)
+
+Siehe `docs/desktop-bausteine.md`.
+
+- **CSV-Export**: `TabellenSpalte`, `tabelleAlsCsv`, `csvText`, `csvSpeichern`,
+  Menue `ExportMenue`. UTF-8 mit BOM, Semikolon, CRLF (Excel Schweiz), Formelschutz.
+  `tabellenSpaltenAus` uebernimmt die Spalten einer `RosenwegListe`.
+- **PDF und Druck**: `tabelleAlsPdf` (A4, Kopfzeile je Seite, Seitenzahl),
+  `tabelleDrucken`, `PdfVorschauSeite`, `druckePdf`. Neu in der Basis: `pdf`, `printing`
+  (wie rosenweg-vollmachten; deren eigene Namen bleiben unberuehrt).
+- **Mehrfachauswahl mit Suche**: `MehrfachAuswahlFeld`, `mehrfachAuswahlSuchen`
+  (lokal oder Server-Suche, Auswahl bleibt ueber Suchen, Hoechstzahl, Pflicht).
+- **Antragsformular mit Statusliste**: `AntragBereich`, `AntragEintrag`,
+  `AntragStatus`, `AntragStatusEtikett` (Formular links, Liste rechts, Handy untereinander).
+- Beispiel-App: Export in der Liste, Seite „Antrag“.
+
 ## 0.9.1 – Geteilte Telefone: Hintergrund, Erinnerungen, Dateien laden
 
 - **Hintergrund-Abfrage und Erinnerungen gehen auch auf geteilten Telefonen**
