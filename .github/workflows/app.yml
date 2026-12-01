@@ -2,6 +2,23 @@
 # Plattformen. Gerufen von .github/workflows/app.yml jeder App (aus vorlage/,
 # werkzeug/neue-app.sh), damit nicht jede App 4-5 Workflow-Dateien kopiert.
 #
+# Nur geaenderte Plattformen (Stefan, 01.12.2026): Der Job version fragt
+# werkzeug/geaenderte-plattformen.sh (getestet in werkzeug/test), welche Plattformen
+# sich gegenueber dem Vergleichsstand geaendert haben, und baut nur die:
+#   Vergleich   Pull Request: Basis-Commit des PR gegen Head; Push auf main: vorheriger
+#               Push (github.event.before) gegen github.sha; Push mit neuer Version
+#               (Release): letztes Release v* gegen github.sha, damit nichts fehlt, was
+#               seit dem letzten Release in main kam; fehlt der Vergleichsstand: alles.
+#   alle        lib/, assets/, test/, l10n/, pubspec.yaml (ausser nur "version:"),
+#               pubspec.lock, analysis_options.yaml, die Workflow-Dateien app.yml und
+#               runner-wahl.yml, unbekannte Dateien; ausserdem workflow_dispatch, Tags
+#               und die Eingabe alle_bauen
+#   eine        android/, linux/, windows/, macos/, ios/, web/ je fuer sich
+#   nichts      nur *.md, docs/, uebrige .github/: kein Bau, nur der Job version
+# Ein Release enthaelt dann nur die gebauten Plattformen; die anderen stehen im
+# Text als "unveraendert" mit dem Link auf das letzte Release, das sie enthaelt.
+# Signieren, Zertifikate und Artefakt-Upload nur beim Release (oder von Hand).
+#
 # Ablauf:
 #   version   Version aus pubspec.yaml (x.y.z+n). Mit veroeffentlichen: true
 #             (Push auf main) wird nur veroeffentlicht, wenn es den Tag vx.y.z
@@ -110,6 +127,14 @@ on:
         description: macOS und iOS auch ohne Release bauen (von Hand, workflow_dispatch mit mac true)
         type: boolean
         default: false
+      alle_bauen:
+        description: Notausgang - alle Plattformen bauen, egal was sich geaendert hat
+        type: boolean
+        default: false
+      artefakte:
+        description: Artefakte (APK, .deb, ...) auch ohne Release hochladen (sonst nur beim Release und bei von Hand gestarteten Laeufen)
+        type: boolean
+        default: false
       veroeffentlichen:
         description: Bei neuer Version Release anlegen und an /apps schicken (Push auf main)
         type: boolean
@@ -190,16 +215,33 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
       tag: ${{ steps.v.outputs.tag }}
-      los: ${{ steps.v.outputs.los }}
-      linux: ${{ steps.v.outputs.linux }}
-      android: ${{ steps.v.outputs.android }}
-      windows: ${{ steps.v.outputs.windows }}
-      macos: ${{ steps.v.outputs.macos }}
-      ios: ${{ steps.v.outputs.ios }}
-      web: ${{ steps.v.outputs.web }}
+      los: ${{ steps.g.outputs.los }}
+      linux: ${{ steps.g.outputs.linux }}
+      android: ${{ steps.g.outputs.android }}
+      windows: ${{ steps.g.outputs.windows }}
+      macos: ${{ steps.g.outputs.macos }}
+      ios: ${{ steps.g.outputs.ios }}
+      web: ${{ steps.g.outputs.web }}
       web_name: ${{ steps.v.outputs.web_name }}
+      unveraendert: ${{ steps.g.outputs.unveraendert }}
+      artefakte: ${{ steps.g.outputs.artefakte }}
     steps:
+      # ganze Geschichte und Tags: der Vergleich der geaenderten Dateien braucht sie
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Pfadentscheidung (werkzeug/geaenderte-plattformen.sh) aus der Basis; in
+      # rosenweg-basis selbst (basis_lokal) die Fassung des eigenen Standes.
+      - name: Werkzeug der Basis
+        if: ${{ !inputs.basis_lokal }}
+        uses: actions/checkout@v4
+        with:
+          repository: Rosenweg/rosenweg-basis
+          ref: main
+          path: .rosenweg-basis
+          sparse-checkout: werkzeug
+          persist-credentials: false
 
       - name: Version und Plattformen
         id: v
@@ -244,7 +286,7 @@ jobs:
               echo "::warning::Kein Release fuer $tag: Signier-Secrets (ANDROID_*) fehlen oder sind fuer dieses Repo nicht freigegeben."
             else
               los=true
-              echo "::notice::Neue Version $version: alle Plattformen bauen, dann Release $tag."
+              echo "::notice::Neue Version $version: geaenderte Plattformen bauen, dann Release $tag."
             fi
           fi
           # Windows: Release, alle_plattformen, oeffentliches Repo oder von Hand.
@@ -270,10 +312,102 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
 
+      # Welche der erlaubten Plattformen haben sich geaendert? Nur die werden gebaut.
+      # Scheitert etwas beim Vergleich (kein Vergleichsstand, force-push), wird alles gebaut.
+      - name: Geaenderte Plattformen
+        id: g
+        env:
+          EREIGNIS: ${{ github.event_name }}
+          REF_TYP: ${{ github.ref_type }}
+          ALLE_BAUEN: ${{ inputs.alle_bauen }}
+          ARTEFAKTE: ${{ inputs.artefakte }}
+          BASIS_LOKAL: ${{ inputs.basis_lokal }}
+          PR_BASIS: ${{ github.event.pull_request.base.sha }}
+          PR_KOPF: ${{ github.event.pull_request.head.sha }}
+          VORHER: ${{ github.event.before }}
+          NACHHER: ${{ github.sha }}
+          LOS: ${{ steps.v.outputs.los }}
+          FREI_LINUX: ${{ steps.v.outputs.linux }}
+          FREI_ANDROID: ${{ steps.v.outputs.android }}
+          FREI_WINDOWS: ${{ steps.v.outputs.windows }}
+          FREI_MACOS: ${{ steps.v.outputs.macos }}
+          FREI_IOS: ${{ steps.v.outputs.ios }}
+          FREI_WEB: ${{ steps.v.outputs.web }}
+        run: |
+          set -euo pipefail
+          if [ "$BASIS_LOKAL" = true ]; then skript="$GITHUB_WORKSPACE/werkzeug/geaenderte-plattformen.sh"; else skript="$GITHUB_WORKSPACE/.rosenweg-basis/werkzeug/geaenderte-plattformen.sh"; fi
+          [ -x "$skript" ] || [ -f "$skript" ] || { echo "::error::$skript fehlt"; exit 1; }
+          opt=(--ordner "$ORDNER"); [ "$BASIS_LOKAL" = true ] && opt+=(--basis-lokal)
+          # Vergleichsstand bestimmen; leer = alles bauen (mit Grund)
+          vergleich=""; grund_alle=""
+          if [ "$ALLE_BAUEN" = true ]; then grund_alle="Eingabe alle_bauen"
+          elif [ "$EREIGNIS" = workflow_dispatch ]; then grund_alle="von Hand oder Release-Warteschlange (workflow_dispatch)"
+          elif [ "$REF_TYP" = tag ]; then grund_alle="Tag"
+          elif [ "$EREIGNIS" = pull_request ]; then
+            if [ -n "$PR_BASIS" ] && [ -n "$PR_KOPF" ] && git cat-file -e "$PR_BASIS^{commit}" 2>/dev/null && git cat-file -e "$PR_KOPF^{commit}" 2>/dev/null; then
+              vergleich="$PR_BASIS...$PR_KOPF"
+            else grund_alle="Vergleichsstand des Pull Requests nicht lesbar"; fi
+          elif [ "$EREIGNIS" = push ]; then
+            if [ "$LOS" = true ]; then
+              # Release: seit dem letzten Release, nicht nur seit dem letzten Push
+              letztes=$(git tag --merged "$NACHHER" --list 'v[0-9]*' --sort=-v:refname | head -n 1)
+              if [ -n "$letztes" ]; then vergleich="$letztes..$NACHHER"; echo "Vergleich mit dem letzten Release $letztes"
+              else grund_alle="noch kein Release-Tag"; fi
+            elif [ -n "$VORHER" ] && [ "${VORHER//0/}" != "" ] && git cat-file -e "$VORHER^{commit}" 2>/dev/null; then
+              vergleich="$VORHER..$NACHHER"
+            else grund_alle="kein vorheriger Push (erster Push oder Force-Push)"; fi
+          else grund_alle="Ereignis $EREIGNIS"; fi
+          if [ -z "$grund_alle" ]; then
+            if ! dateien=$(git diff --name-only --no-renames "$vergleich"); then grund_alle="Vergleich $vergleich scheitert"; fi
+          fi
+          if [ -n "$grund_alle" ]; then
+            ergebnis=$(printf '' | "$skript" "${opt[@]}" --alle)
+            grund="alles bauen: $grund_alle"
+          else
+            # nur die Zeile "version:" in pubspec.yaml geaendert: zaehlt nicht als Aenderung der App
+            pub="$ORDNER/pubspec.yaml"; pub=${pub#./}
+            if grep -qxF "$pub" <<<"$dateien"; then
+              andere=$(git diff -U0 --no-renames "$vergleich" -- "$pub" | grep -E '^[+-]' | grep -Ev '^(\+\+\+|---)' | grep -Ev '^[+-]version:' || true)
+              [ -n "$andere" ] || opt+=(--pubspec-nur-version)
+            fi
+            ergebnis=$("$skript" "${opt[@]}" <<<"$dateien")
+            grund="$(sed -n 's/^anlass=//p' <<<"$ergebnis"): $(sed -n 's/^grund=//p' <<<"$ergebnis") ($vergleich)"
+          fi
+          echo "$ergebnis"
+          # erlaubt (Aufrufer, Runner-Regeln) UND geaendert
+          bauen=0; unver=""
+          {
+            for p in linux android windows macos ios web; do
+              frei=FREI_${p^^}; frei=${!frei}
+              geaendert=$(sed -n "s/^$p=//p" <<<"$ergebnis")
+              if [ "$frei" = true ] && [ "$geaendert" = true ]; then echo "$p=true"; bauen=$((bauen+1))
+              else echo "$p=false"; [ "$frei" = true ] && unver="$unver $p"; fi
+            done
+            # ohne gebaute Plattform gibt es nichts zu veroeffentlichen (z. B. nur die Version angehoben)
+            if [ "$LOS" = true ] && [ "$bauen" -gt 0 ]; then echo "los=true"; else echo "los=false"; fi
+            echo "unveraendert=${unver# }"
+            # Artefakte nur, wo sie jemand braucht: Release, von Hand gestartet, oder ausdruecklich
+            if { [ "$LOS" = true ] && [ "$bauen" -gt 0 ]; } || [ "$EREIGNIS" = workflow_dispatch ] || [ "$ARTEFAKTE" = true ]; then echo "artefakte=true"; else echo "artefakte=false"; fi
+          } >> "$GITHUB_OUTPUT"
+          if [ "$LOS" = true ] && [ "$bauen" -eq 0 ]; then echo "::notice::Neue Version, aber keine Plattform geaendert: kein Release (der Tag folgt mit der naechsten Aenderung)."; fi
+          if [ "$bauen" -eq 0 ]; then echo "::notice::Nichts zu bauen ($grund)."; fi
+          {
+            echo "### Geaenderte Plattformen"
+            echo "$grund"; echo
+            echo "| Plattform | Bau |"; echo "|---|---|"
+            for p in linux android windows macos ios web; do
+              echo "| $p | $(grep -qx "$p=true" "$GITHUB_OUTPUT" && echo gebaut || echo uebersprungen) |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat "$GITHUB_OUTPUT"
+
   # Runner-Wahl: eigene oder GitHub-gehostete (Regeln im Kopf von
   # runner-wahl.yml). Privat: immer eigene; oeffentlich: eigene, wenn einer frei
   # ist oder zuschaltbar; Forks nie. macOS/iOS bleiben bei GitHub.
   wahl:
+    # nur wenn ein Job auf den Runnern der Wahl laeuft (sonst bei reiner Doku nichts tun)
+    needs: version
+    if: ${{ needs.version.outputs.linux == 'true' || needs.version.outputs.android == 'true' || needs.version.outputs.web == 'true' || needs.version.outputs.windows == 'true' }}
     uses: Rosenweg/rosenweg-basis/.github/workflows/runner-wahl.yml@main
     secrets:
       PAKETE_APP_ID: ${{ secrets.PAKETE_APP_ID }}
@@ -385,6 +519,7 @@ jobs:
           (cd ausgabe && sha256sum ./*.deb)
 
       - uses: actions/upload-artifact@v4
+        if: needs.version.outputs.artefakte == 'true'
         with:
           name: ${{ inputs.app }}-linux
           path: ${{ inputs.ordner }}/ausgabe/*.deb
@@ -499,6 +634,7 @@ jobs:
           [ "$(tar -tzf "ausgabe/$APP-web.tar.gz" | grep -cE '^\./(index\.html|flutter_bootstrap\.js|main\.dart\.js|rosenweg-web\.json)$')" = 4 ]
 
       - uses: actions/upload-artifact@v4
+        if: needs.version.outputs.artefakte == 'true'
         with:
           name: ${{ inputs.app }}-web
           path: ${{ inputs.ordner }}/ausgabe/*.tar.gz
@@ -594,10 +730,10 @@ jobs:
 
       - *basis
 
-      # Nur bei Push auf main oder Tag v* (SIGNIEREN); bei pull_request immer
-      # Debug-Signatur, die Secrets kommen dann gar nicht in den Job.
-      - name: Signierschluessel (nur Push auf main / Tag v*)
-        if: env.SIGNIEREN == 'true'
+      # Nur beim Release (Job version: los); sonst immer Debug-Signatur
+      # (Pull Request, Push ohne neue Version), die Secrets kommen dann gar nicht in den Job.
+      - name: Signierschluessel (nur beim Release)
+        if: needs.version.outputs.los == 'true'
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
@@ -611,9 +747,9 @@ jobs:
 
       - name: APK bauen und pruefen
         env:
-          SIGNING_STORE_PASSWORD: ${{ env.SIGNIEREN == 'true' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
-          SIGNING_KEY_ALIAS: ${{ env.SIGNIEREN == 'true' && secrets.ANDROID_KEY_ALIAS || '' }}
-          SIGNING_KEY_PASSWORD: ${{ env.SIGNIEREN == 'true' && secrets.ANDROID_KEY_PASSWORD || '' }}
+          SIGNING_STORE_PASSWORD: ${{ needs.version.outputs.los == 'true' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          SIGNING_KEY_ALIAS: ${{ needs.version.outputs.los == 'true' && secrets.ANDROID_KEY_ALIAS || '' }}
+          SIGNING_KEY_PASSWORD: ${{ needs.version.outputs.los == 'true' && secrets.ANDROID_KEY_PASSWORD || '' }}
           # rosenweg_basis android/build.gradle.kts holt commons-rosenweg aus GitHub
           # Packages; Maven dort verlangt auch fuer oeffentliche Pakete eine Anmeldung.
           GITHUB_TOKEN: ${{ github.token }}
@@ -645,10 +781,11 @@ jobs:
           (cd ausgabe && sha256sum ./*.apk)
 
       - name: Schluessel entfernen
-        if: always()
+        if: always() && needs.version.outputs.los == 'true'
         run: rm -f "$RUNNER_TEMP/rosenweg.jks"
 
       - uses: actions/upload-artifact@v4
+        if: needs.version.outputs.artefakte == 'true'
         with:
           name: ${{ inputs.app }}-android
           path: ${{ inputs.ordner }}/ausgabe/*.apk
@@ -686,8 +823,8 @@ jobs:
           $PUB_GET
           flutter build windows --release
 
-      - name: Signierzertifikat (nur Push auf main / Tag v*, falls Secret gesetzt)
-        if: env.SIGNIEREN == 'true'
+      - name: Signierzertifikat (nur beim Release, falls Secret gesetzt)
+        if: needs.version.outputs.los == 'true'
         shell: pwsh
         env:
           PFX: ${{ secrets.WINDOWS_ZERTIFIKAT_PFX }}
@@ -706,7 +843,7 @@ jobs:
       # Person, saubere Deinstallation (Begruendung: windows/installer/<app>.iss).
       - name: Installer (Inno Setup)
         env:
-          RW_SIGNTOOL_PASSWORT: ${{ env.SIGNIEREN == 'true' && secrets.WINDOWS_ZERTIFIKAT_PASSWORT || '' }}
+          RW_SIGNTOOL_PASSWORT: ${{ needs.version.outputs.los == 'true' && secrets.WINDOWS_ZERTIFIKAT_PASSWORT || '' }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -euo pipefail
@@ -743,10 +880,11 @@ jobs:
           Stop-Process -Id $p.Id -Force
 
       - name: Aufraeumen
-        if: always()
+        if: always() && needs.version.outputs.los == 'true'
         run: rm -f "$RUNNER_TEMP/signieren.pfx"
 
       - uses: actions/upload-artifact@v4
+        if: needs.version.outputs.artefakte == 'true'
         with:
           name: ${{ inputs.app }}-windows
           path: ${{ inputs.ordner }}/build/windows-installer/*.exe
@@ -770,8 +908,8 @@ jobs:
 
       - *basis
 
-      - name: Signierzertifikat (nur Push auf main / Tag v*, falls Secret gesetzt)
-        if: env.SIGNIEREN == 'true'
+      - name: Signierzertifikat (nur beim Release, falls Secret gesetzt)
+        if: needs.version.outputs.los == 'true'
         env:
           P12: ${{ secrets.MACOS_ZERTIFIKAT_P12 }}
           P12_PW: ${{ secrets.MACOS_ZERTIFIKAT_PASSWORT }}
@@ -798,8 +936,8 @@ jobs:
 
       - name: Bauen (App + DMG)
         env:
-          RW_NOTAR_KEY_ID: ${{ env.SIGNIEREN == 'true' && secrets.NOTAR_KEY_ID || '' }}
-          RW_NOTAR_ISSUER: ${{ env.SIGNIEREN == 'true' && secrets.NOTAR_ISSUER || '' }}
+          RW_NOTAR_KEY_ID: ${{ needs.version.outputs.los == 'true' && secrets.NOTAR_KEY_ID || '' }}
+          RW_NOTAR_ISSUER: ${{ needs.version.outputs.los == 'true' && secrets.NOTAR_ISSUER || '' }}
         run: |
           set -euo pipefail
           cd "$ORDNER"
@@ -809,12 +947,13 @@ jobs:
           ls -la build/macos-installer
 
       - name: Aufraeumen
-        if: always()
+        if: always() && needs.version.outputs.los == 'true'
         run: |
           rm -f "$RUNNER_TEMP/notar.p8"
           security delete-keychain "$RUNNER_TEMP/signieren.keychain-db" 2>/dev/null || true
 
       - uses: actions/upload-artifact@v4
+        if: needs.version.outputs.artefakte == 'true'
         with:
           name: ${{ inputs.app }}-macos
           path: ${{ inputs.ordner }}/build/macos-installer/*.dmg
@@ -855,6 +994,7 @@ jobs:
           ls -la ausgabe
 
       - uses: actions/upload-artifact@v4
+        if: needs.version.outputs.artefakte == 'true'
         with:
           name: ${{ inputs.app }}-ios-unsigniert
           path: ${{ inputs.ordner }}/ausgabe/*.ipa
@@ -876,6 +1016,7 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
       TITEL: ${{ inputs.titel }}
       PLATTFORMEN: ${{ inputs.plattformen }}${{ inputs.web && ' web' || '' }}
+      UNVERAENDERT: ${{ needs.version.outputs.unveraendert }}
       ST_LINUX: ${{ needs.linux.result }}
       ST_ANDROID: ${{ needs.android.result }}
       ST_WEB: ${{ needs.web.result }}
@@ -936,6 +1077,8 @@ jobs:
             };
             const lauf = `${context.serverUrl}/${repo.owner}/${repo.repo}/actions/runs/${context.runId}`;
             const gewollt = e.PLATTFORMEN.split(/\s+/).filter((p) => PLATTFORM[p]);
+            // Plattformen, die sich seit dem letzten Release nicht geaendert haben (nicht gebaut)
+            const unveraendert = (e.UNVERAENDERT || '').split(/\s+/).filter((p) => PLATTFORM[p]);
             const lokal = fs.existsSync('ausgabe') ? fs.readdirSync('ausgabe').sort() : [];
             if (lokal.some((f) => f.endsWith('-debug-signiert.apk'))) {
               core.setFailed('Debug-signierte APK - kein Release.'); return;
@@ -972,10 +1115,29 @@ jobs:
             const namen = rel.assets.map((a) => a.name).sort();
             const zeilen = [];
             const fehlt = [];
+            const gleich = [];
+            // letztes anderes Release, das diese Plattform enthaelt (Teil-Releases: nicht jedes hat alles)
+            let frueher = null;
+            const frueheresRelease = async (p) => {
+              if (!frueher) frueher = (await github.rest.repos.listReleases({ ...repo, per_page: 50 })).data
+                .filter((r) => !r.draft && r.tag_name !== tag);
+              for (const r of frueher) {
+                const a = r.assets.find((x) => PLATTFORM[p].passt(x.name));
+                if (a) return { tag: r.tag_name, url: r.html_url, datei: a.name };
+              }
+              return null;
+            };
             for (const p of gewollt) {
               const da = namen.filter(PLATTFORM[p].passt);
               for (const n of da) zeilen.push(`| \`${n}\` | ${PLATTFORM[p].text} |`);
               if (da.length) continue;
+              if (unveraendert.includes(p)) {
+                let f = null;
+                try { f = await frueheresRelease(p); } catch (err) { core.warning(`Fruehere Releases nicht gelesen: ${err.message}`); }
+                gleich.push(f ? `- **${PLATTFORM[p].titel}**: unverändert, nicht neu gebaut; aktuell in [${f.tag}](${f.url}) (\`${f.datei}\`)`
+                              : `- **${PLATTFORM[p].titel}**: unverändert, nicht neu gebaut`);
+                continue;
+              }
               const st = e[`ST_${p.toUpperCase()}`] || '';
               const grund = st === '' ? 'wird nachgereicht, sobald der Bau durch ist'
                 : st === 'failure' ? `Bau fehlgeschlagen (z. B. GitHub-Ausgabenlimit); nachholen: im [Lauf](${lauf}) „Re-run failed jobs“`
@@ -986,6 +1148,7 @@ jobs:
             }
             let body = `Version ${e.VERSION}, automatisch nach dem Merge auf main gebaut (${context.sha}).\n\n`;
             body += '| Datei | Plattform |\n|---|---|\n' + zeilen.join('\n') + '\n';
+            if (gleich.length) body += `\n**Unverändert** (in diesem Release nicht neu gebaut, die Fassung im letzten Release mit dieser Plattform gilt weiter):\n${gleich.join('\n')}\n`;
             if (fehlt.length) body += `\n**Fehlt:**\n${fehlt.join('\n')}\n`;
             try {
               const c = await github.rest.repos.getCommit({ ...repo, ref: context.sha });
@@ -1220,6 +1383,7 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
       TITEL: ${{ inputs.titel }}
       PLATTFORMEN: ${{ inputs.plattformen }}${{ inputs.web && ' web' || '' }}
+      UNVERAENDERT: ${{ needs.version.outputs.unveraendert }}
       WF: ${{ inputs.apps_workflow }}
       ST_WEB: ${{ needs.web.result }}
       ST_LINUX: ${{ needs.linux.result }}
