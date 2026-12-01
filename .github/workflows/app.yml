@@ -512,7 +512,16 @@ jobs:
           if ! grep -q 'Wno-error=deprecated-declarations' linux/CMakeLists.txt; then
             sed -i 's/target_compile_options(${TARGET} PRIVATE -Wall -Werror)/&\n  target_compile_options(${TARGET} PRIVATE -Wno-error=deprecated-declarations)/' linux/CMakeLists.txt
           fi
-          flutter build linux --release
+          # printing laedt pdfium beim CMake-Konfigurieren von github.com (ohne Ausgabe
+          # bei Fehler: nur "Build step for pdfium failed: 1"). Ein Fehlversuch
+          # laesst eine leere .tgz zurueck; darum Zwischenstand loeschen und wiederholen.
+          for versuch in 1 2 3; do
+            if flutter build linux --release; then break; fi
+            [ "$versuch" -lt 3 ] || exit 1
+            echo "::warning::flutter build linux Versuch $versuch gescheitert, neuer Versuch (pdfium-Download von printing?)"
+            rm -rf build/linux/x64/release/pdfium-download build/linux/x64/release/pdfium-build build/linux/x64/release/pdfium-src
+            sleep $((versuch * 20))
+          done
 
       # Dasselbe .deb wie im Bau-Container (linux/paket/im-container.sh). Die
       # Stationen holen es mit Pruefsumme vom PXE-Server (os-stationen,
@@ -829,7 +838,15 @@ jobs:
           cd "$ORDNER"
           flutter config --no-analytics --enable-windows-desktop >/dev/null
           $PUB_GET
-          flutter build windows --release
+          # printing laedt pdfium beim CMake-Konfigurieren von github.com (Fehler
+          # ohne Ausgabe: "Build step for pdfium failed"): bis zu 3 Versuche.
+          for versuch in 1 2 3; do
+            if flutter build windows --release; then break; fi
+            [ "$versuch" -lt 3 ] || exit 1
+            echo "::warning::flutter build windows Versuch $versuch gescheitert, neuer Versuch (pdfium-Download von printing?)"
+            rm -rf build/windows/x64/pdfium-download build/windows/x64/pdfium-build build/windows/x64/pdfium-src
+            sleep $((versuch * 20))
+          done
 
       - name: Signierzertifikat (nur beim Release, falls Secret gesetzt)
         if: needs.version.outputs.los == 'true'

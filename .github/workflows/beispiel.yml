@@ -84,7 +84,13 @@ jobs:
         run: |
           flutter config --no-analytics --enable-linux-desktop >/dev/null
           flutter pub get
-          flutter build linux --release
+          # printing laedt pdfium beim Konfigurieren von github.com: bis zu 3 Versuche
+          for versuch in 1 2 3; do
+            if flutter build linux --release; then break; fi
+            [ "$versuch" -lt 3 ] || exit 1
+            rm -rf build/linux/x64/release/pdfium-{download,build,src}
+            sleep $((versuch * 20))
+          done
 
   android:
     if: github.ref_type != 'tag'
@@ -201,7 +207,13 @@ jobs:
         run: |
           flutter config --no-analytics --enable-windows-desktop >/dev/null
           flutter pub get
-          flutter build windows --release
+          # printing laedt pdfium beim Konfigurieren von github.com: bis zu 3 Versuche
+          for versuch in 1 2 3; do
+            if flutter build windows --release; then break; fi
+            [ "$versuch" -lt 3 ] || exit 1
+            rm -rf build/windows/x64/pdfium-download build/windows/x64/pdfium-build build/windows/x64/pdfium-src
+            sleep $((versuch * 20))
+          done
 
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/beispiel-v')

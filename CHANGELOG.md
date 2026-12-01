@@ -1,3 +1,13 @@
+## 0.11.1 – Linux/Windows-Bau: pdfium-Download von printing wiederholen
+
+- Behoben: `flutter build linux` scheiterte auf dem eigenen Runner (rosenweg-runner-3, Container debian:13)
+  mit `CMake Error ... printing/windows/DownloadProject.cmake:179: Build step for pdfium failed: 1`.
+  `printing` laedt beim Konfigurieren eine eigene pdfium (chromium/5200) von github.com; schlaegt der
+  Download fehl, bleibt eine leere `.tgz` und CMake meldet nur diese Zeile. Die Windows-Jobs waren nicht betroffen.
+- `app.yml` und `beispiel.yml`: `flutter build linux|windows` bis zu 3 Versuche, dazwischen wird der
+  Zwischenstand `pdfium-*` geloescht. Die Apps muessen nichts aendern (kein Eingriff in `windows/CMakeLists.txt`).
+- API und Funktionen (`tabelleAlsPdf`, `PdfVorschauSeite`, `druckePdf`) unveraendert.
+
 ## 0.11.0 – Meldungen am Computer bei geschlossener App
 
 Siehe `docs/desktop-meldungen.md`.
