@@ -1,6 +1,6 @@
 name: rosenweg_basis
 description: "Gemeinsame Basis der Rosenweg-Funktions-Apps: Anmeldung (Authentik rosenweg-apps), API-Client, Haus-Erkennung, Rechte, Listen, Formulare, Scanner, Dateien, PDF, Diagramme, Echtzeit (MQTT), Farben, Bausteine, Logo-Baukasten."
-version: 0.9.3
+version: 0.10.0
 publish_to: 'none'
 repository: https://github.com/Rosenweg/rosenweg-basis
 
@@ -27,6 +27,9 @@ dependencies:
   image_picker: ^1.2.4
   share_plus: ^13.3.1
   pdfrx: ^3.0.0
+  # PDF erzeugen und drucken (Listen/Tabellen; wie rosenweg-vollmachten)
+  pdf: ^3.13.1
+  printing: ^5.15.1
   desktop_drop: ^0.8.4
   zxing2: ^0.2.4
   image: ^4.13.1
