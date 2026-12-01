@@ -344,6 +344,10 @@ PdfAnsicht(laden: …)     // eingebettet in eine eigene Seite
 
 `pdfrx` (PDFium) auf allen fünf Plattformen: Blättern mit Wischen/Rad, Zoom (zwei Finger, Strg+Rad, Knöpfe, Strg/Cmd +/−), „Seite 2 von 5“ mit Vor/Zurück, Bild auf/ab, Pos1/Ende; in `PdfSeite` dazu Speichern und Teilen. Laden mit dem Token der Anmeldung, Fehler mit „Nochmals“.
 
+### Export, Druck, Mehrfachauswahl, Anträge
+
+`ExportMenue` (CSV für Excel – UTF-8 mit BOM, Semikolon – und PDF zum Drucken/Speichern) für jede Liste, `MehrfachAuswahlFeld` (mehrere aus langer Liste, mit Suche), `AntragBereich` (Formular + Statusliste). Alles Weitere, mit Code: [docs/desktop-bausteine.md](docs/desktop-bausteine.md).
+
 ### Diagramme
 
 ```dart
@@ -409,7 +413,7 @@ Ohne die Einträge stürzt nichts ab: Scanner und Dateiauswahl zeigen einen vers
 - **Linux, Windows: keine Kamera.** `mobile_scanner` gibt es dort nicht. Ersatz: USB-Hand-Scanner (wie eine Tastatur), Eintippen, QR aus einem Bild (nur QR, keine Strichcodes). Stationen haben ohnehin keine Kamera.
 - **Linux: kein Teilen-Menü** – `dateiTeilen` speichert dort.
 - **Telefone: kein „Speichern unter“** – `dateiSpeichern` öffnet das Teilen-Menü (Android: z. B. in „Dateien“ ablegen; iOS: „In Dateien sichern“).
-- **Geteilte Telefone: Herunterladen stückweise, Hochladen noch nicht.** Rosenweg Gerät reicht nur JSON weiter; `sitzung.dateien.herunterladen` holt Dateien dort in Stücken (`portal_bereich`, bis 20 MB), Hochladen meldet „… geht auf geteilten Rosenweg-Telefonen noch nicht“. Für Fotos der Reparatur braucht Rosenweg Gerät noch einen Upload-Weg (offen).
+- **Geteilte Telefone: Herunterladen stückweise, Hochladen noch nicht.** Rosenweg Gerät reicht nur JSON weiter; `sitzung.dateien.herunterladen` holt Dateien dort in Stücken (`portal_bereich`, bis 64 MB), Hochladen geht dort ebenfalls in Stücken (ab Rosenweg Gerät .85, bis 64 MB).
 - **Drag & Drop** nur am Computer (Linux, macOS, Windows).
 - **Grösse:** pdfrx (PDFium) und mobile_scanner (ML Kit auf Android, ohne Google-Dienste) machen jede App einige MB grösser, auch wenn sie PDF/Scanner nicht nutzt.
 
@@ -590,6 +594,7 @@ Dasselbe läuft bei jedem Push und PR in `.github/workflows/pruefen.yml` auf ein
 | [docs/bedienung.md](docs/bedienung.md) | Bedienung, gleich in allen Apps |
 | [docs/anmeldeschirm.md](docs/anmeldeschirm.md) | Anmeldeschirm je Plattform (Karte, Konto, QR), Karten-Sitzung, was die Apps einrichten |
 | [docs/desktop-meldungen.md](docs/desktop-meldungen.md) | Meldungen am Computer bei geschlossener App: Autostart, Infobereich, Abfrage |
+| [docs/desktop-bausteine.md](docs/desktop-bausteine.md) | CSV-Export, PDF/Druck, Mehrfachauswahl mit Suche, Antragsformular mit Statusliste |
 | [docs/web.md](docs/web.md) | Web-Version unter rosenweg4303.ch/app/<kurzname>/ mit der Anmeldung der Website; Bau, Ausrollen, weitere Apps umstellen |
 | [docs/authentik.md](docs/authentik.md) | was in Authentik eingetragen sein muss, Kerberos |
 | [docs/geteilte-telefone.md](docs/geteilte-telefone.md) | Schnittstelle zu Rosenweg Gerät, Personenwechsel |

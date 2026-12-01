@@ -83,6 +83,7 @@ class Rechte {
     this.name,
     this.wohnung,
     this.stweg,
+    this.admin = false,
   });
 
   /// Antwort von `GET /api/auth/me` lesen. [ersatzStufe] gilt, wenn die API
@@ -116,6 +117,7 @@ class Rechte {
       name: text('name'),
       wohnung: text('wohnung'),
       stweg: u['stweg']?.toString(),
+      admin: u['isAdmin'] == true || u['role'] == 'admin',
     );
   }
 
@@ -132,6 +134,9 @@ class Rechte {
   final String? wohnung;
   final String? stweg;
 
+  /// Konto mit der Rolle `admin` (`user.role`/`user.isAdmin` der API).
+  final bool admin;
+
   /// [stufe], aber eine abgelaufene Frische ([frischBis]) zaehlt nur als Konto.
   Anmeldestufe stufeJetzt([DateTime? jetzt]) {
     final f = frischBis;
@@ -141,6 +146,11 @@ class Rechte {
 
   /// Technik oder Praesident: alles erlaubt.
   bool get alles => gruppen.any((g) => _alleRechte.contains(g.toLowerCase()));
+
+  /// Technik/Praesident ([alles]) oder Rolle `admin`: das zaehlt der Server
+  /// fuer "darf alles verwalten" (z. B. `istVerwalter` in routes/salz.js); die
+  /// Farbe der Apps (Gruen) folgt dem. [zugriff] bleibt bei [alles].
+  bool get verwalter => alles || admin;
 
   bool inGruppe(String gruppe) => gruppen.any((g) => g.toLowerCase() == gruppe.toLowerCase());
 

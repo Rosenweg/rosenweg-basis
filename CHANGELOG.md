@@ -11,6 +11,37 @@ Siehe `docs/desktop-meldungen.md`.
 - `main(List<String> args)` und `DesktopMeldungen.einrichten(...)` in den Apps.
 - Beispiel-App: Seite „Meldungen“.
 
+## 0.10.0 – Bausteine fuer den Desktop (Export, Druck, Mehrfachauswahl, Antrag)
+
+Siehe `docs/desktop-bausteine.md`.
+
+- **CSV-Export**: `TabellenSpalte`, `tabelleAlsCsv`, `csvText`, `csvSpeichern`,
+  Menue `ExportMenue`. UTF-8 mit BOM, Semikolon, CRLF (Excel Schweiz), Formelschutz.
+  `tabellenSpaltenAus` uebernimmt die Spalten einer `RosenwegListe`.
+- **PDF und Druck**: `tabelleAlsPdf` (A4, Kopfzeile je Seite, Seitenzahl),
+  `tabelleDrucken`, `PdfVorschauSeite`, `druckePdf`. Neu in der Basis: `pdf`, `printing`
+  (wie rosenweg-vollmachten; deren eigene Namen bleiben unberuehrt).
+- **Mehrfachauswahl mit Suche**: `MehrfachAuswahlFeld`, `mehrfachAuswahlSuchen`
+  (lokal oder Server-Suche, Auswahl bleibt ueber Suchen, Hoechstzahl, Pflicht).
+- **Antragsformular mit Statusliste**: `AntragBereich`, `AntragEintrag`,
+  `AntragStatus`, `AntragStatusEtikett` (Formular links, Liste rechts, Handy untereinander).
+- Beispiel-App: Export in der Liste, Seite „Antrag“.
+
+## 0.9.3 – Geteilte Telefone: Hochladen, 64 MB
+
+- `RosenwegDateien.hochladen` geht auch am geteilten Telefon: die Datei in Stuecken zu
+  180 KB (`GeraetTransport.sendenTeil`, Rosenweg Geraet ab .85), die Telefonanlage setzt
+  zusammen und stellt eine Anfrage an die Haupt-API (Rosenweg/Website#255). Bei 429 wartet
+  die Basis kurz und sendet nochmals.
+- Grenze am geteilten Telefon 64 MB (`geteiltHoechstens`, wie `PORTAL_BINAER_MAX`).
+
+## 0.9.2 – Web: Schriften ohne Google
+
+- `app.yml` (Job `web`): `fontFallbackBaseUrl: "fonts/"`; die App liefert Roboto
+  selbst unter `web/fonts/` (Vorlage, `werkzeug/web-einrichten.sh`). Der Browser
+  holt nichts mehr von `fonts.gstatic.com`. Der Job bricht ab, wenn
+  `web/fonts/roboto/v32/…woff2` fehlt. Siehe `docs/web.md`.
+
 ## 0.9.1 – Geteilte Telefone: Hintergrund, Erinnerungen, Dateien laden
 
 - **Hintergrund-Abfrage und Erinnerungen gehen auch auf geteilten Telefonen**

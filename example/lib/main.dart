@@ -55,6 +55,7 @@ class BeispielApp extends StatelessWidget {
           GeruestZiel(titel: 'Rechte', symbol: Icons.lock_outline, seite: (_) => RechteBeispiel(sitzung: sitzung, v: v)),
           GeruestZiel(titel: 'Liste', symbol: Icons.list_alt, seite: (_) => ListenBeispiel(sitzung: sitzung)),
           GeruestZiel(titel: 'Formular', symbol: Icons.edit_note, seite: (_) => FormularBeispiel(sitzung: sitzung)),
+          GeruestZiel(titel: 'Antrag', symbol: Icons.assignment_outlined, seite: (_) => const AntragBeispiel()),
           GeruestZiel(titel: 'Scannen', symbol: Icons.qr_code_scanner, seite: (_) => const ScannerBeispiel()),
           GeruestZiel(titel: 'Dateien', symbol: Icons.upload_file, seite: (_) => DateienBeispiel(sitzung: sitzung, v: v)),
           GeruestZiel(titel: 'PDF', symbol: Icons.picture_as_pdf_outlined, seite: (_) => PdfAnsicht(laden: () => sitzung.dateien.herunterladen('/api/beispiel.pdf'))),
@@ -205,6 +206,23 @@ class _ListenBeispielState extends State<ListenBeispiel> {
         steuerung: _steuerung,
         suchHinweis: 'Meldung oder Haus suchen',
         mehrfachauswahl: true,
+        // CSV (Excel) und PDF der Liste, wie sie gerade gesucht/gefiltert ist
+        kopf: Align(
+          alignment: Alignment.centerRight,
+          child: ExportMenue<Meldung>(
+            titel: 'Meldungen',
+            dateiname: 'meldungen',
+            fuss: 'Rosenweg Bausteine',
+            spalten: [
+              TabellenSpalte('Nr.', (m) => '${m.id}', rechts: true),
+              TabellenSpalte('Meldung', (m) => m.titel, breite: 3),
+              TabellenSpalte('Haus', (m) => m.haus, breite: 2),
+              TabellenSpalte('Datum', (m) => m.datum, breite: 2),
+              TabellenSpalte('Status', (m) => m.status, breite: 2),
+            ],
+            eintraege: () => _steuerung.eintraege,
+          ),
+        ),
         spalten: [
           ListenSpalte(id: 'id', titel: 'Nr.', text: (m) => '${m.id}', breite: 64, sortierbar: true),
           ListenSpalte(id: 'titel', titel: 'Meldung', text: (m) => m.titel, flex: 3, sortierbar: true),
@@ -255,6 +273,73 @@ class MeldungenBeispiel extends StatelessWidget {
             ]),
           ),
         ]),
+      );
+}
+
+// ---------------------------------------------------------------- Antrag
+
+/// Antragsformular mit Statusliste und Mehrfachauswahl mit Suche, alles
+/// lokal (Vorfuehrung).
+class AntragBeispiel extends StatefulWidget {
+  const AntragBeispiel({super.key});
+  @override
+  State<AntragBeispiel> createState() => _AntragBeispielState();
+}
+
+class _AntragBeispielState extends State<AntragBeispiel> {
+  static const _haeuser = ['Rosenweg 5', 'Rosenweg 6', 'Rosenweg 8', 'Rosenweg 9', 'Gartenweg 1', 'Gartenweg 3'];
+  final _name = TextEditingController();
+  var _gewaehlt = <String>[];
+  final _antraege = <({int id, String name, List<String> haeuser, String status})>[
+    (id: 1, name: 'VLAN Werkstatt', haeuser: ['Rosenweg 9'], status: 'ok'),
+    (id: 2, name: 'VLAN Gartenhaus', haeuser: ['Gartenweg 1', 'Gartenweg 3'], status: 'offen'),
+  ];
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AntragBereich<({int id, String name, List<String> haeuser, String status})>(
+        laden: () async => [..._antraege],
+        anzeige: (a) => AntragEintrag(
+          id: a.id,
+          titel: a.name,
+          untertitel: a.haeuser.join(', '),
+          detail: a.status == 'ok' ? 'Eingerichtet am Montag.' : null,
+          status: a.status == 'ok'
+              ? const AntragStatus.genehmigt('Bewilligt')
+              : a.status == 'zurueck'
+                  ? const AntragStatus.zurueckgezogen()
+                  : const AntragStatus.offen('In Prüfung'),
+          zurueckziehbar: a.status == 'offen',
+        ),
+        formularTitel: 'VLAN beantragen',
+        listenTitel: 'Meine VLAN-Anträge',
+        sendenText: 'Beantragen',
+        felder: (_) => [
+          TextFeld(name: 'name', titel: 'Name', controller: _name, pflicht: true),
+          const SizedBox(height: 12),
+          MehrfachAuswahlFeld<String>(
+            name: 'haeuser',
+            titel: 'Häuser',
+            pflicht: true,
+            optionen: _haeuser,
+            text: (h) => h,
+            schluessel: (h) => h,
+            wert: _gewaehlt,
+            geaendert: (l) => _gewaehlt = l,
+            suchHinweis: 'Haus suchen',
+          ),
+        ],
+        senden: () async => _antraege.insert(0, (id: _antraege.length + 1, name: _name.text.trim(), haeuser: _gewaehlt, status: 'offen')),
+        nachSenden: () {
+          _name.clear();
+          _gewaehlt = [];
+        },
+        zurueckziehen: (a) async => _antraege[_antraege.indexWhere((x) => x.id == a.id)] = (id: a.id, name: a.name, haeuser: a.haeuser, status: 'zurueck'),
       );
 }
 
