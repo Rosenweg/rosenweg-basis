@@ -79,6 +79,10 @@ pruefe "ordner: Basis-README mit basis-lokal" nichts     $'README.md\ndocs/x.md\
 pruefe "ordner: Skript selbst (basis-lokal)" alle        $'werkzeug/geaenderte-plattformen.sh\n' --ordner vorlage --basis-lokal
 pruefe "ordner: app.yml im Repo-Wurzel" alle             $'.github/workflows/app.yml\n' --ordner vorlage --basis-lokal
 pruefe "ordner mit ./ und /"            "linux"          $'app/linux/x\n' --ordner ./app/
+# Waechter-Release (workflow_dispatch + veroeffentlichen, Vergleich gegen das letzte v*): dieselben Regeln
+pruefe "Waechter-Release: seit Tag nur android/ + Versionssprung" "android" $'pubspec.yaml\nandroid/app/build.gradle.kts\nREADME.md\n' --pubspec-nur-version
+pruefe "Waechter-Release: seit Tag nur Versionssprung"  nichts $'pubspec.yaml\n' --pubspec-nur-version
+pruefe "Waechter-Release: seit Tag keine Aenderung"     nichts ''
 anlass "anlass alle"          alle         $'lib/a.dart\n'
 anlass "anlass plattformen"   plattformen  $'android/a\n'
 anlass "anlass nichts"        nichts       $'README.md\n'

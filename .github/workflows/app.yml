@@ -11,8 +11,10 @@
 #               seit dem letzten Release in main kam; fehlt der Vergleichsstand: alles.
 #   alle        lib/, assets/, test/, l10n/, pubspec.yaml (ausser nur "version:"),
 #               pubspec.lock, analysis_options.yaml, die Workflow-Dateien app.yml und
-#               runner-wahl.yml, unbekannte Dateien; ausserdem workflow_dispatch, Tags
-#               und die Eingabe alle_bauen
+#               runner-wahl.yml, unbekannte Dateien; ausserdem von Hand gestartetes
+#               workflow_dispatch (ohne Release), Tags und die Eingabe alle_bauen.
+#               Ein Release ueber die Release-Warteschlange (workflow_dispatch mit
+#               veroeffentlichen) vergleicht wie ein Push-Release gegen das letzte v*
 #   eine        android/, linux/, windows/, macos/, ios/, web/ je fuer sich
 #   nichts      nur *.md, docs/, uebrige .github/: kein Bau, nur der Job version
 # Ein Release enthaelt dann nur die gebauten Plattformen; die anderen stehen im
@@ -341,13 +343,14 @@ jobs:
           # Vergleichsstand bestimmen; leer = alles bauen (mit Grund)
           vergleich=""; grund_alle=""
           if [ "$ALLE_BAUEN" = true ]; then grund_alle="Eingabe alle_bauen"
-          elif [ "$EREIGNIS" = workflow_dispatch ]; then grund_alle="von Hand oder Release-Warteschlange (workflow_dispatch)"
+          elif [ "$EREIGNIS" = workflow_dispatch ] && [ "$LOS" != true ]; then grund_alle="von Hand gestartet (workflow_dispatch ohne Release)"
           elif [ "$REF_TYP" = tag ]; then grund_alle="Tag"
           elif [ "$EREIGNIS" = pull_request ]; then
             if [ -n "$PR_BASIS" ] && [ -n "$PR_KOPF" ] && git cat-file -e "$PR_BASIS^{commit}" 2>/dev/null && git cat-file -e "$PR_KOPF^{commit}" 2>/dev/null; then
               vergleich="$PR_BASIS...$PR_KOPF"
             else grund_alle="Vergleichsstand des Pull Requests nicht lesbar"; fi
-          elif [ "$EREIGNIS" = push ]; then
+          elif [ "$EREIGNIS" = push ] || [ "$EREIGNIS" = workflow_dispatch ]; then
+            # (workflow_dispatch nur mit Release, siehe oben: Release-Warteschlange des Runner-Waechters)
             if [ "$LOS" = true ]; then
               # Release: seit dem letzten Release, nicht nur seit dem letzten Push
               letztes=$(git tag --merged "$NACHHER" --list 'v[0-9]*' --sort=-v:refname | head -n 1)
