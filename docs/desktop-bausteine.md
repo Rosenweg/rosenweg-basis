@@ -69,6 +69,10 @@ await druckePdf(context, pdf); // oder gleich drucken
   damit die Vollmachten-App beim Umstieg auf die neue Basis nicht an
   doppelten Namen stolpert; sie kann ihre eigenen später durch die der Basis
   ersetzen. Die Basis zieht dafür `pdf` und `printing` mit (wie Vollmachten).
+- `printing` laedt beim Konfigurieren des Linux- und Windows-Baus eine eigene pdfium von
+  github.com (CMake `download_project`). Fehlt das Netz kurz, steht nur „Build step for pdfium
+  failed“ im Log; `app.yml` wiederholt den Bau deshalb bis zu 3 Mal (seit 0.11.1). Lokal einfach
+  `flutter clean` und neu bauen. In den Apps ist dafuer nichts in `windows/CMakeLists.txt` noetig.
 - Tests ersetzen den Systemdialog mit `druckenAttrappe` und das Speichern
   mit `speichernAttrappe`.
 
