@@ -1,6 +1,10 @@
 # Bau und Release fuer alle Plattformen - die Arbeit macht der wiederverwendbare
 # Workflow in rosenweg-basis (.github/workflows/app.yml, dort die Einzelheiten).
 #
+# Gebaut werden nur die Plattformen, deren Client sich geaendert hat (lib/, assets/,
+# pubspec.* usw. = alle; android/, linux/, ... = je eine; nur Doku = nichts; Einzelheiten
+# im Kopf des wiederverwendbaren Workflows). workflow_dispatch baut immer alles.
+#
 #   Pull Request          Linux (analyze, test, .deb) und Android (APK, Debug-
 #                         Signatur); Windows dazu, wenn das Repo oeffentlich
 #                         ist; macOS und iOS NICHT (nur bei Release)
@@ -38,6 +42,10 @@ on:
         description: macOS und iOS auch ohne Release bauen
         type: boolean
         default: false
+      alle_bauen:
+        description: Notausgang - alle Plattformen bauen (von Hand gestartet ist das ohnehin so)
+        type: boolean
+        default: false
 
 concurrency:
   group: app-${{ github.ref }}
@@ -69,6 +77,7 @@ jobs:
       # Release ein PR in os-stationen mit pakete/<app>/paket.conf. Leer: keiner.
       stationen_seite: ""
       mac: ${{ github.event_name == 'workflow_dispatch' && inputs.mac }}
+      alle_bauen: ${{ github.event_name == 'workflow_dispatch' && inputs.alle_bauen }}
     # nur bei Push auf main; bei pull_request leer (Debug-Signatur)
     secrets:
       ANDROID_KEYSTORE_BASE64: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.veroeffentlichen)) && secrets.ANDROID_KEYSTORE_BASE64 || '' }}

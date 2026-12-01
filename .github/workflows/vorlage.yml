@@ -19,6 +19,7 @@ on:
       - 'ios/**'
       - 'pubspec.yaml'
       - '.github/workflows/app.yml'
+      - '.github/workflows/runner-wahl.yml'
       - '.github/workflows/app-apps.yml'
       - '.github/workflows/vorlage.yml'
   push:
@@ -27,6 +28,7 @@ on:
       - 'vorlage/**'
       - 'werkzeug/**'
       - '.github/workflows/app.yml'
+      - '.github/workflows/runner-wahl.yml'
       - '.github/workflows/vorlage.yml'
   workflow_dispatch:
 
