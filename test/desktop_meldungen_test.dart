@@ -285,7 +285,6 @@ void main() {
       final b = _Befehle();
       final d = (await DesktopMeldungen.einrichten(_app, (k) async {},
           speicher: AppSpeicher.imSpeicher(), tray: tray, erzwingen: true, autostart: Autostart(_app, programm: r'C:\a.exe', befehl: b.call, plattform: TargetPlatform.windows)))!;
-      addTearDown(d.beenden);
       await zeigen(t, d);
       expect(tester(t).value, isFalse, reason: 'Standard aus');
       await t.tap(find.byKey(const Key('desktop-meldungen')));
@@ -302,6 +301,9 @@ void main() {
       await t.pumpAndSettle();
       expect(tester(t).value, isTrue, reason: 'Symbol und Zeitgeber laufen trotzdem, solange die App offen ist');
       expect(find.textContaining('Eintrag'), findsOneWidget, reason: 'Hinweis, dass der Start beim Anmelden nicht ging');
+      // Zeitgeber abraeumen (sonst bleibt er am Testende offen)
+      await t.pumpWidget(const SizedBox());
+      await d.beenden();
     });
   });
 }
