@@ -9,6 +9,11 @@
 ///   jedem Personenwechsel neu).
 /// * Die letzte Farbe wird gemerkt ([AppSpeicher]); der Start zeigt sie
 ///   sofort, ohne Flackern.
+/// * Zuverlaessig: scheitert das Laden der Rechte (kein Netz, Server kurz weg,
+///   Anmeldung noch nicht ganz fertig - besonders beim Start auf Desktop), laedt
+///   die Basis mit wachsendem Abstand neu, und wieder, sobald die App in den
+///   Vordergrund zurueckkehrt (Fenster-Fokus unter Windows). Auch geaenderte
+///   Rechte holt sie dann nach.
 /// * Startsymbol: Android (activity-alias je Farbe) und iOS (alternate icons)
 ///   wechseln nur, wenn sich die Farbe wirklich aendert. Desktop: nur in der
 ///   App.
@@ -16,7 +21,7 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import 'konfig.dart';
 import 'plattform.dart';
@@ -38,7 +43,7 @@ RosenwegGruppe gruppeAusRechten(RosenwegApp app, Rechte? rechte) {
   final r = rechte;
   if (r == null) return standard;
   final f = app.farbGruppen;
-  final gruen = r.alles || r.darfEine(app.farbRechteTechnik);
+  final gruen = r.verwalter || r.darfEine(app.farbRechteTechnik);
   if (f.contains(RosenwegGruppe.technik) && gruen) return standard.max(RosenwegGruppe.technik);
   if (f.contains(RosenwegGruppe.verwaltung)) {
     final blau = app.farbRechte.isEmpty ? r.gruppen.any(istAusschussOderVerwaltung) : r.darfEine(app.farbRechte);
@@ -49,11 +54,18 @@ RosenwegGruppe gruppeAusRechten(RosenwegApp app, Rechte? rechte) {
 
 /// Die aktuelle Farbe einer Sitzung ([RosenwegSitzung.farbe]); Widgets
 /// lauschen mit `ValueListenableBuilder`.
-class GruppenFarbe extends ValueNotifier<RosenwegGruppe> {
-  GruppenFarbe(this.sitzung, {AppSpeicher? speicher, Future<bool> Function(RosenwegGruppe neu)? symbolSetzen})
-    : _speicher = speicher, // ignore: prefer_initializing_formals
-      _symbolSetzen = symbolSetzen, // ignore: prefer_initializing_formals
-      super(sitzung.app.standardGruppe) {
+class GruppenFarbe extends ValueNotifier<RosenwegGruppe> with WidgetsBindingObserver {
+  GruppenFarbe(
+    this.sitzung, {
+    AppSpeicher? speicher,
+    Future<bool> Function(RosenwegGruppe neu)? symbolSetzen,
+    this.neuVersuche = standardNeuVersuche,
+    this.auffrischenNach = const Duration(minutes: 5),
+    DateTime Function()? jetzt,
+  }) : _speicher = speicher, // ignore: prefer_initializing_formals
+       _symbolSetzen = symbolSetzen, // ignore: prefer_initializing_formals
+       _jetzt = jetzt ?? DateTime.now,
+       super(sitzung.app.standardGruppe) {
     sitzung.addListener(_pruefen);
     sitzung.rechte.addListener(_pruefen);
   }
@@ -61,6 +73,30 @@ class GruppenFarbe extends ValueNotifier<RosenwegGruppe> {
   final RosenwegSitzung sitzung;
   AppSpeicher? _speicher;
   final Future<bool> Function(RosenwegGruppe neu)? _symbolSetzen;
+  final DateTime Function() _jetzt;
+
+  /// Abstaende der Neuversuche, wenn das Laden der Rechte scheitert; der
+  /// letzte Abstand wiederholt sich, bis es klappt (oder die Person
+  /// abgemeldet ist).
+  final List<Duration> neuVersuche;
+
+  static const standardNeuVersuche = [
+    Duration(seconds: 2),
+    Duration(seconds: 5),
+    Duration(seconds: 15),
+    Duration(seconds: 30),
+    Duration(seconds: 60),
+  ];
+
+  /// Beim Zurueckkehren in den Vordergrund: Rechte neu holen, wenn der letzte
+  /// Stand aelter ist (geaenderte Rechte, lange offene Desktop-Fenster).
+  final Duration auffrischenNach;
+
+  Timer? _uhr;
+  int _versuch = 0;
+  Rechte? _gesehen;
+  DateTime? _geladenUm;
+  bool _beobachtet = false;
 
   static const _schluessel = 'gruppenfarbe';
 
@@ -73,6 +109,7 @@ class GruppenFarbe extends ValueNotifier<RosenwegGruppe> {
   /// [rosenwegStarten]): kein Aufblitzen der Standardfarbe beim Start.
   Future<void> erinnern() async {
     if (!wechselt) return;
+    _beobachten();
     try {
       final s = _speicher ??= await AppSpeicher.app();
       final g = RosenwegGruppe.ausName('${await s.lesen(_schluessel) ?? ''}');
@@ -82,27 +119,91 @@ class GruppenFarbe extends ValueNotifier<RosenwegGruppe> {
     }
   }
 
+  void _beobachten() {
+    if (_beobachtet) return;
+    try {
+      WidgetsBinding.instance.addObserver(this);
+      _beobachtet = true;
+    } catch (_) {
+      // Ohne Flutter-Binding (reine Dart-Tests): kein Lebenszyklus
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) auffrischen();
+  }
+
+  /// Rechte neu holen, wenn sie fehlen (frueherer Fehler) oder aelter sind
+  /// als [auffrischenNach]; sonst nichts. Die App ruft das beim Zurueckkehren
+  /// in den Vordergrund, auch von Hand moeglich.
+  void auffrischen() {
+    if (!wechselt || sitzung.phase != Phase.bereit) return;
+    final r = sitzung.rechte;
+    if (r.laedt) return;
+    final um = _geladenUm;
+    final alt = um == null || _jetzt().difference(um) >= auffrischenNach;
+    if (r.stand == null || alt) _laden(neu: true);
+  }
+
+  void _laden({bool neu = false}) {
+    final r = sitzung.rechte;
+    if (r.laedt) return;
+    unawaited(r.laden(neu: neu).then((_) {}, onError: (_) {})); // Fehler: _pruefen plant den Neuversuch
+  }
+
+  void _neuVersuchPlanen() {
+    if (_uhr != null) return;
+    final liste = neuVersuche;
+    if (liste.isEmpty) return;
+    final abstand = liste[_versuch < liste.length ? _versuch : liste.length - 1];
+    _versuch++;
+    Protokoll.schreiben('Gruppenfarbe: Rechte nicht geladen, neuer Versuch in ${abstand.inSeconds} s');
+    _uhr = Timer(abstand, () {
+      _uhr = null;
+      final r = sitzung.rechte;
+      if (sitzung.phase == Phase.bereit && r.stand == null && !r.laedt) _laden();
+    });
+  }
+
+  void _uhrStoppen() {
+    _uhr?.cancel();
+    _uhr = null;
+  }
+
   void _pruefen() {
     if (!wechselt) return;
     switch (sitzung.phase) {
       case Phase.abgemeldet || Phase.anmelden:
+        _uhrStoppen();
+        _versuch = 0;
         _setzen(_app.standardGruppe);
       case Phase.bereit:
         final r = sitzung.rechte;
         final stand = r.stand;
         if (stand != null) {
+          if (!identical(stand, _gesehen)) {
+            _gesehen = stand;
+            _geladenUm = _jetzt();
+          }
+          _uhrStoppen();
+          _versuch = 0;
           _setzen(gruppeAusRechten(_app, stand));
-        } else if (!r.laedt && r.fehler == null) {
-          // Die App laedt die Rechte vielleicht erst spaeter (oder nie): die
-          // Farbe braucht sie jetzt. Bis sie da sind, bleibt die bisherige.
-          scheduleMicrotask(() {
-            if (sitzung.phase == Phase.bereit && !r.geladen && !r.laedt) {
-              unawaited(r.laden().then((_) {}, onError: (_) {}));
-            }
-          });
+        } else if (!r.laedt) {
+          if (r.fehler == null) {
+            // Die App laedt die Rechte vielleicht erst spaeter (oder nie): die
+            // Farbe braucht sie jetzt. Bis sie da sind, bleibt die bisherige.
+            scheduleMicrotask(() {
+              if (sitzung.phase == Phase.bereit && !r.geladen && !r.laedt) _laden();
+            });
+          } else {
+            // Laden ist gescheitert: spaeter nochmals, nie dauerhaft Standardfarbe
+            _neuVersuchPlanen();
+          }
         }
       case Phase.pruefen || Phase.fehler:
-        break; // bisherige Farbe behalten (gemerkt oder zuletzt gesetzt)
+        _uhrStoppen();
+        _gesehen = null;
     }
   }
 
@@ -130,6 +231,8 @@ class GruppenFarbe extends ValueNotifier<RosenwegGruppe> {
 
   @override
   void dispose() {
+    _uhrStoppen();
+    if (_beobachtet) WidgetsBinding.instance.removeObserver(this);
     sitzung.removeListener(_pruefen);
     sitzung.rechte.removeListener(_pruefen);
     super.dispose();

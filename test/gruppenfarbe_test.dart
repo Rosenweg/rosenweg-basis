@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rosenweg_basis/rosenweg_basis.dart';
@@ -39,6 +41,41 @@ const _mitRecht = RosenwegApp(
   farbGruppen: {RosenwegGruppe.verwaltung, RosenwegGruppe.technik},
   farbRechte: {'waschküche-admin'},
 );
+/// Rechte-Abfrage scheitert die ersten [fehler] Male (Netz weg, Anmeldung noch nicht fertig).
+class _Wackelig implements Transport {
+  _Wackelig(this.antwort, {this.fehler = 1});
+  final Map<String, dynamic> Function() antwort;
+  int fehler;
+  int aufrufe = 0;
+  @override
+  Future<ApiAntwort> senden(String methode, String pfad, {Object? koerper}) async {
+    aufrufe++;
+    if (fehler > 0) {
+      fehler--;
+      throw const SocketException('Netz weg');
+    }
+    return (status: 200, json: antwort());
+  }
+}
+
+/// Rosenweg Salz, wie in rosenweg-salz lib/salz_app.dart.
+const _salz = RosenwegApp(
+  kennung: 'ch.rosenweg4303.salz',
+  name: 'Rosenweg Salz',
+  ordner: 'rosenweg-salz',
+  beschreibung: '',
+  gruppe: RosenwegGruppe.bewohner,
+  farbGruppen: {RosenwegGruppe.technik},
+);
+
+Future<void> _bis(bool Function() bedingung) async {
+  for (var i = 0; i < 200 && !bedingung(); i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+}
+
+const _schnell = [Duration(milliseconds: 20), Duration(milliseconds: 40)];
+
 const _nurTechnik = RosenwegApp(
   kennung: 'ch.rosenweg4303.d',
   name: 'D',
@@ -177,5 +214,140 @@ void main() {
     await t.runAsync(s.abmelden);
     await t.pumpAndSettle();
     expect(s.farbe.value, RosenwegGruppe.bewohner);
+  });
+
+  group('Salz-Konfiguration', () {
+    test('Technik und Praesident gruen, Ausschuss, Verwaltung und Bewohner rot', () {
+      expect(gruppeAusRechten(_salz, _r(g: ['technik'])), RosenwegGruppe.technik);
+      expect(gruppeAusRechten(_salz, _r(g: ['Präsident'])), RosenwegGruppe.technik);
+      expect(gruppeAusRechten(_salz, _r(g: ['praesident'])), RosenwegGruppe.technik);
+      expect(gruppeAusRechten(_salz, _r(g: ['stweg3-ausschuss'])), RosenwegGruppe.bewohner);
+      expect(gruppeAusRechten(_salz, _r(g: ['verwaltung', 'r9-bewohner'])), RosenwegGruppe.bewohner);
+      expect(gruppeAusRechten(_salz, null), RosenwegGruppe.bewohner);
+    });
+
+    test('Rolle admin zaehlt wie der Server (istVerwalter) als gruen, ohne mehr Seitenrechte', () {
+      final r = Rechte.ausAuthMe({
+        'user': {'groups': <String>[], 'permissions': <String, String>{}, 'role': 'admin', 'isAdmin': true},
+      });
+      expect(r.alles, isFalse);
+      expect(r.verwalter, isTrue);
+      expect(r.darf('reklamationen'), isFalse);
+      expect(gruppeAusRechten(_salz, r), RosenwegGruppe.technik);
+      expect(gruppeAusRechten(_salz, _r()), RosenwegGruppe.bewohner);
+    });
+
+    test('Gruppen gross/klein und mit Obergruppen-Namen aendern nichts', () {
+      expect(gruppeAusRechten(_salz, _r(g: ['TECHNIK'])), RosenwegGruppe.technik);
+      expect(gruppeAusRechten(_salz, _r(g: ['technik-extern'])), RosenwegGruppe.bewohner);
+    });
+  });
+
+  group('Rechte laden scheitert, spaeter klappt es', () {
+    test('Fehler beim ersten Laden: Neuversuch setzt die richtige Farbe', () async {
+      Protokoll.nurKonsole = true;
+      final t = _Wackelig(() => _me(g: ['technik']), fehler: 2);
+      final s = RosenwegSitzung(_salz, transport: t);
+      final f = GruppenFarbe(s, speicher: AppSpeicher.imSpeicher(), neuVersuche: _schnell);
+      addTearDown(f.dispose);
+      await s.starten();
+      expect(s.phase, Phase.bereit);
+      await _bis(() => f.value == RosenwegGruppe.technik);
+      expect(f.value, RosenwegGruppe.technik);
+      expect(t.aufrufe, greaterThanOrEqualTo(3));
+      expect(s.rechte.fehler, isNull);
+    });
+
+    test('Dauerfehler: es bleibt beim Versuchen, nach Abmelden ist Ruhe', () async {
+      final t = _Wackelig(() => _me(g: ['technik']), fehler: 1000);
+      final s = RosenwegSitzung(_salz, transport: t);
+      final f = GruppenFarbe(s, speicher: AppSpeicher.imSpeicher(), neuVersuche: _schnell);
+      addTearDown(f.dispose);
+      await s.starten();
+      await _bis(() => t.aufrufe >= 4);
+      expect(t.aufrufe, greaterThanOrEqualTo(4));
+      expect(f.value, RosenwegGruppe.bewohner);
+      t.fehler = 0;
+      await _bis(() => f.value == RosenwegGruppe.technik);
+      expect(f.value, RosenwegGruppe.technik);
+    });
+
+    test('auffrischen: holt fehlende Rechte sofort und aeltere Rechte nach auffrischenNach', () async {
+      var jetzt = DateTime(2026, 12, 1, 8);
+      var gruppen = ['stweg3-r9-bewohner'];
+      final t = _Wackelig(() => _me(g: gruppen), fehler: 1);
+      final s = RosenwegSitzung(_salz, transport: t);
+      final f = GruppenFarbe(s,
+          speicher: AppSpeicher.imSpeicher(), neuVersuche: [const Duration(hours: 1)], jetzt: () => jetzt);
+      addTearDown(f.dispose);
+      await s.starten();
+      await _bis(() => s.rechte.fehler != null);
+      expect(f.value, RosenwegGruppe.bewohner);
+      f.auffrischen(); // Fenster wieder im Vordergrund
+      await _bis(() => s.rechte.geladen);
+      expect(s.rechte.geladen, isTrue);
+
+      // Rechte auf dem Server geaendert; zu frueh: nichts, spaeter: neu geladen
+      gruppen = ['technik'];
+      jetzt = jetzt.add(const Duration(minutes: 1));
+      f.auffrischen();
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(f.value, RosenwegGruppe.bewohner);
+      jetzt = jetzt.add(const Duration(minutes: 10));
+      f.auffrischen();
+      await _bis(() => f.value == RosenwegGruppe.technik);
+      expect(f.value, RosenwegGruppe.technik);
+    });
+
+    test('Abmelden waehrend der Neuversuche: Standardfarbe, kein Neuversuch mehr', () async {
+      final t = _Wackelig(() => _me(g: ['technik']), fehler: 1000);
+      final s = RosenwegSitzung(_salz, transport: t);
+      final f = GruppenFarbe(s, speicher: AppSpeicher.imSpeicher(), neuVersuche: _schnell);
+      addTearDown(f.dispose);
+      await s.starten();
+      await _bis(() => t.aufrufe >= 2);
+      await s.abmelden();
+      final n = t.aufrufe;
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(t.aufrufe, n);
+      expect(f.value, RosenwegGruppe.bewohner);
+    });
+  });
+
+  group('Windows (simulierte Plattform)', () {
+    setUp(() => RosenwegPlattform.plattformFuerTests = TargetPlatform.windows);
+    tearDown(() => RosenwegPlattform.plattformFuerTests = null);
+
+    test('Farbe wechselt und wird gemerkt, das Startsymbol bleibt ruhig (Desktop: nur in der App)', () async {
+      final speicher = AppSpeicher.imSpeicher();
+      final t = _Wackelig(() => _me(g: ['technik']), fehler: 1);
+      final s = RosenwegSitzung(_salz, transport: t);
+      var symbolAufrufe = 0;
+      final f = GruppenFarbe(s, speicher: speicher, neuVersuche: _schnell, symbolSetzen: (g) async {
+        symbolAufrufe++;
+        return RosenwegPlattform.startsymbolSetzen(g.name, standard: 'bewohner');
+      });
+      addTearDown(f.dispose);
+      await s.starten();
+      await _bis(() => f.value == RosenwegGruppe.technik);
+      expect(f.value, RosenwegGruppe.technik);
+      await _bis(() => symbolAufrufe > 0);
+      expect(await speicher.lesen('gruppenfarbe'), 'technik');
+      expect(await RosenwegPlattform.startsymbolSetzen('technik', standard: 'bewohner'), isFalse);
+    });
+
+    test('Neustart: gemerkte Farbe steht sofort, falsche gemerkte Farbe wird korrigiert', () async {
+      final speicher = AppSpeicher.imSpeicher();
+      await speicher.schreiben('gruppenfarbe', 'technik');
+      final s = RosenwegSitzung(_salz, transport: _Wackelig(() => _me(g: ['r9-bewohner']), fehler: 1));
+      final f = GruppenFarbe(s, speicher: speicher, neuVersuche: _schnell, symbolSetzen: (_) async => false);
+      addTearDown(f.dispose);
+      await f.erinnern();
+      expect(f.value, RosenwegGruppe.technik);
+      await s.starten();
+      await _bis(() => f.value == RosenwegGruppe.bewohner);
+      expect(f.value, RosenwegGruppe.bewohner);
+      await _bis(() => speicher.lesen('gruppenfarbe').toString().isNotEmpty);
+    });
   });
 }
