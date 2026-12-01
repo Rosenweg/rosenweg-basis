@@ -41,6 +41,20 @@ Den Rest macht die Basis ([`GruppenFarbe`](../lib/src/gruppenfarbe.dart),
 - **Kein Flackern:** Die letzte Farbe steht in `speicher.json` (`AppSpeicher`).
   `rosenwegStarten` liest sie vor dem ersten Bild. Bis die Rechte geladen sind,
   bleibt sie stehen.
+- **Zuverlässig:** Scheitert das Laden der Rechte (kein Netz, Anmeldung beim
+  Start noch nicht fertig, besonders auf Desktop), lädt die Basis nach 2, 5,
+  15, 30 und dann alle 60 Sekunden neu, und beim Zurückkehren in den
+  Vordergrund (Fenster-Fokus unter Windows) sofort. Rechte, die älter als 5
+  Minuten sind, holt sie dann ebenfalls neu (geänderte Berechtigung).
+- **Rolle `admin`:** zählt wie Technik/Präsident (`Rechte.verwalter`), so wie
+  der Server „darf alles verwalten“ prüft. Seitenrechte bleiben bei `alles`.
+- **Eigener Prüfer** (`farbPruefer`, optional): Für Fälle, die `auth/me` nicht
+  zeigt. Er liefert die Farbe der Person oder null; es gilt die höhere Farbe
+  aus Rechten und Prüfer, sie muss in `farbGruppen` stehen. Wirft er, folgen
+  Neuversuche wie oben. `farbNurPruefer: true`: Blau kommt nur vom Prüfer,
+  Ausschuss/Verwaltung werden nicht automatisch blau. Beispiel Rosenweg Salz:
+  `GET /api/salz/ich` mit `darf_sorten_erfassen` (Hauswart, `SALZ_GRUPPEN`)
+  gibt `verwaltung` (blau); Technik/Präsident/Admin sind grün über die Rechte.
 - **Startsymbol:** wechselt nur, wenn sich die gemerkte Farbe ändert.
 
 ## Logos und Startsymbole
@@ -101,7 +115,7 @@ Stand 28.11.2026 (Liste und Entscheid: Stefan):
 | Rosenweg Waschküche | bewohner | verwaltung, technik | waschküche-admin |
 | Rosenweg Energie | bewohner | verwaltung, technik | `energie-stweg`; Grün: `energie-config` |
 | Rosenweg Mein Telefon | bewohner | technik | – |
-| Rosenweg Salz | bewohner | technik | – |
+| Rosenweg Salz | bewohner | technik, verwaltung | – (`farbNurPruefer`: Hauswart/`SALZ_GRUPPEN` blau über `/api/salz/ich`) |
 | Profil, VM, Wetter | bewohner | – (immer rot) | |
 | Zutritt, Mail-Freigabe | technik | – (immer grün) | |
 
