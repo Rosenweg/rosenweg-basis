@@ -19,7 +19,12 @@ const beispielApp = RosenwegApp(
   quelle: 'https://github.com/Rosenweg/rosenweg-basis',
 );
 
-void main() {
+Future<void> main(List<String> args) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Computer: Meldungen auch bei geschlossener App (Schalter in "Meldungen"; Standard aus)
+  await DesktopMeldungen.einrichten(beispielApp, (k) async {
+    await Benachrichtigung.zeigen(id: 1, titel: 'Rosenweg Bausteine', text: 'Abfrage im Hintergrund (Vorführung).');
+  }, args: args);
   final v = Vorfuehrung();
   final s = RosenwegSitzung(beispielApp, transport: VorfuehrTransport(v));
   s.dateien = vorfuehrDateien(v);
@@ -54,6 +59,7 @@ class BeispielApp extends StatelessWidget {
           GeruestZiel(titel: 'Dateien', symbol: Icons.upload_file, seite: (_) => DateienBeispiel(sitzung: sitzung, v: v)),
           GeruestZiel(titel: 'PDF', symbol: Icons.picture_as_pdf_outlined, seite: (_) => PdfAnsicht(laden: () => sitzung.dateien.herunterladen('/api/beispiel.pdf'))),
           GeruestZiel(titel: 'Diagramm', symbol: Icons.show_chart, seite: (_) => const DiagrammBeispiel()),
+          GeruestZiel(titel: 'Meldungen', symbol: Icons.notifications_outlined, seite: (_) => const MeldungenBeispiel()),
         ],
       );
 }
@@ -227,6 +233,28 @@ class _ListenBeispielState extends State<ListenBeispiel> {
             },
           ),
         ],
+      );
+}
+
+// ---------------------------------------------------------------- Meldungen am Computer
+
+class MeldungenBeispiel extends StatelessWidget {
+  const MeldungenBeispiel({super.key});
+
+  @override
+  Widget build(BuildContext context) => RosenwegInhalt(
+        child: ListView(padding: const EdgeInsets.all(16), children: [
+          Abschnitt(
+            titel: 'Meldungen am Computer',
+            symbol: Icons.notifications_outlined,
+            kind: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('Auf Telefonen fragt das System im Hintergrund nach. Am Computer startet die App beim Anmelden, '
+                  'bleibt im Infobereich und fragt dort alle 15 Minuten nach – wenn die Person es einschaltet (Standard: aus).'),
+              const DesktopMeldungenSchalter(),
+              if (DesktopMeldungen.aktuell == null) const Text('Hier nicht verfügbar (Telefon, Station oder Browser).'),
+            ]),
+          ),
+        ]),
       );
 }
 

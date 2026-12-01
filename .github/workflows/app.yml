@@ -304,7 +304,7 @@ jobs:
           # shellcheck disable=SC2086
           DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
             ca-certificates clang cmake ninja-build pkg-config xz-utils curl unzip git zstd \
-            libgtk-3-dev liblzma-dev libstdc++-14-dev libsecret-1-dev libjsoncpp-dev \
+            libgtk-3-dev liblzma-dev libstdc++-14-dev libsecret-1-dev libjsoncpp-dev libayatana-appindicator3-dev \
             dpkg-dev binutils patchelf librsvg2-bin file lintian $ZUSATZ >/dev/null
           # Im Container als root, die Caches auf den eigenen Runnern gehoeren
           # aber dem Benutzer runner (Rueckgabe am Ende des Jobs): sonst lehnt

@@ -296,6 +296,8 @@ final neu = await Neuigkeiten(await AppSpeicher.app(), 'meine').vergleichen({for
 
 ### Benachrichtigungen und Abfrage im Hintergrund
 
+> **Computer:** Windows, Linux und macOS fragen nur bei offener App. Wer Meldungen auch bei geschlossener App will, schaltet in den Einstellungen `DesktopMeldungenSchalter` ein (Autostart + Infobereich): [docs/desktop-meldungen.md](docs/desktop-meldungen.md).
+
 ```dart
 @pragma('vm:entry-point')
 void hintergrund() => HintergrundAbfrage.ausfuehren(appAngaben, abfrage);   // oberste Ebene in main.dart
@@ -587,6 +589,7 @@ Dasselbe läuft bei jedem Push und PR in `.github/workflows/pruefen.yml` auf ein
 | [docs/entwickeln.md](docs/entwickeln.md) | Beispiel, öffentliche API im Detail mit Herkunft |
 | [docs/bedienung.md](docs/bedienung.md) | Bedienung, gleich in allen Apps |
 | [docs/anmeldeschirm.md](docs/anmeldeschirm.md) | Anmeldeschirm je Plattform (Karte, Konto, QR), Karten-Sitzung, was die Apps einrichten |
+| [docs/desktop-meldungen.md](docs/desktop-meldungen.md) | Meldungen am Computer bei geschlossener App: Autostart, Infobereich, Abfrage |
 | [docs/web.md](docs/web.md) | Web-Version unter rosenweg4303.ch/app/<kurzname>/ mit der Anmeldung der Website; Bau, Ausrollen, weitere Apps umstellen |
 | [docs/authentik.md](docs/authentik.md) | was in Authentik eingetragen sein muss, Kerberos |
 | [docs/geteilte-telefone.md](docs/geteilte-telefone.md) | Schnittstelle zu Rosenweg Gerät, Personenwechsel |
