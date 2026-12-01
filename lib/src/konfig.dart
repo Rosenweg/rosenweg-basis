@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import 'package:flutter/widgets.dart';
 
+import 'sitzung.dart';
+
 /// Feste Angaben des Hauses. Nichts davon ist geheim.
 ///
 /// Bewusst im Code und nicht in einer Einstellungsseite: die Apps sollen auf
@@ -104,6 +106,8 @@ class RosenwegApp {
     this.farbGruppen = const {},
     this.farbRechte = const {},
     this.farbRechteTechnik = const {},
+    this.farbPruefer,
+    this.farbNurPruefer = false,
   });
 
   /// applicationId (Android) = APPLICATION_ID (GTK) = Schema des Ruecksprungs
@@ -165,6 +169,18 @@ class RosenwegApp {
   /// Gruen freischalten, z. B. `{'energie-config'}` (Rosenweg Energie:
   /// schon Lesen zeigt Technikfelder). Leer = nur `Rechte.alles`.
   final Set<String> farbRechteTechnik;
+
+  /// Eigene Pruefung der App fuer Faelle, die `auth/me` nicht zeigt (z. B.
+  /// Rosenweg Salz: `GET /api/salz/ich`, Hauswart aus der Server-Einstellung
+  /// `SALZ_GRUPPEN`). Gibt die Farbe zurueck, die die Person in dieser App
+  /// verdient, oder null (= nichts Besonderes). Es gilt die hoehere Farbe aus
+  /// Rechten und Pruefer; die Farbe muss in [farbGruppen] stehen. Wirft sie,
+  /// versucht die Basis es spaeter nochmals (wie beim Laden der Rechte).
+  final Future<RosenwegGruppe?> Function(RosenwegSitzung sitzung)? farbPruefer;
+
+  /// true: Blau ([RosenwegGruppe.verwaltung]) kommt nur vom [farbPruefer],
+  /// nie aus Gruppen oder [farbRechte] (Ausschuss/Verwaltung bleiben rot).
+  final bool farbNurPruefer;
 
   /// Mindestfarbe, ohne Angabe blau (wie bisher).
   RosenwegGruppe get standardGruppe => gruppe ?? RosenwegGruppe.verwaltung;
