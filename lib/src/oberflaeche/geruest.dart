@@ -8,6 +8,9 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../sitzung.dart';
+import 'kopf.dart';
+
 /// Fensterklassen nach Material 3 (window size classes). Entscheidend ist die
 /// Breite des Fensters, nicht das Geraet: ein schmales Desktop-Fenster
 /// bekommt das Handy-Layout.
@@ -128,6 +131,9 @@ class RosenwegGeruest extends StatefulWidget {
     this.maxBreite = RosenwegInhalt.standardBreite,
     this.knopf,
     this.anfangsZiel = 0,
+    this.sitzung,
+    this.untertitel,
+    this.band,
   });
 
   final Widget titel;
@@ -144,6 +150,16 @@ class RosenwegGeruest extends StatefulWidget {
   /// FloatingActionButton.
   final Widget? knopf;
   final int anfangsZiel;
+
+  /// Am Desktop (ab 840 px) statt der AppBar der [RosenwegKopf]: Logo,
+  /// App-Name, Konto - ohne Querlinks. Handy unveraendert.
+  final RosenwegSitzung? sitzung;
+
+  /// Zweite Zeile unter dem Namen im [RosenwegKopf].
+  final String? untertitel;
+
+  /// Band unter dem Kopf, z. B. [BestaetigungsBand]. Nur gesetzt, wenn noetig.
+  final Widget? band;
 
   @override
   State<RosenwegGeruest> createState() => _RosenwegGeruestState();
@@ -163,11 +179,15 @@ class _RosenwegGeruestState extends State<RosenwegGeruest> {
     // Nur am Desktop begrenzen: unter 840 px bleibt alles wie auf dem Handy.
     if (b != null && klasse.istBreit) seite = RosenwegInhalt(maxBreite: b, child: seite);
 
-    final appBar = AppBar(
-      leading: widget.logo == null ? null : Padding(padding: const EdgeInsets.all(8), child: widget.logo),
-      title: widget.titel,
-      actions: widget.aktionen,
-    );
+    final PreferredSizeWidget appBar = widget.sitzung != null && klasse.istBreit
+        ? RosenwegKopf(sitzung: widget.sitzung!, titel: widget.titel, untertitel: widget.untertitel, aktionen: widget.aktionen ?? const [])
+        : AppBar(
+            leading: widget.logo == null ? null : Padding(padding: const EdgeInsets.all(8), child: widget.logo),
+            title: widget.titel,
+            actions: widget.aktionen,
+          );
+    final band = widget.band;
+    Widget mitBand(Widget w) => band == null ? w : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [band, Expanded(child: w)]);
     void waehlen(int n) => setState(() => _ziel = n);
 
     if (klasse.istBreit && mitNavigation) {
@@ -191,14 +211,14 @@ class _RosenwegGeruestState extends State<RosenwegGeruest> {
             ],
           ),
           const VerticalDivider(width: 1),
-          Expanded(child: seite),
+          Expanded(child: mitBand(seite)),
         ]),
       );
     }
     return Scaffold(
       appBar: appBar,
       floatingActionButton: widget.knopf,
-      body: seite,
+      body: mitBand(seite),
       bottomNavigationBar: mitNavigation
           ? NavigationBar(
               selectedIndex: i,

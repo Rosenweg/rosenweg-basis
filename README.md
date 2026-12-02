@@ -348,6 +348,15 @@ PdfAnsicht(laden: …)     // eingebettet in eine eigene Seite
 
 `ExportMenue` (CSV für Excel – UTF-8 mit BOM, Semikolon – und PDF zum Drucken/Speichern) für jede Liste, `MehrfachAuswahlFeld` (mehrere aus langer Liste, mit Suche), `AntragBereich` (Formular + Statusliste). Alles Weitere, mit Code: [docs/desktop-bausteine.md](docs/desktop-bausteine.md).
 
+### Desktop-Ansicht wie die Webseite
+
+Ab 840 px Fensterbreite bauen `RosenwegTabelle`, `FilterLeiste`, `ReiterBereich`,
+`RosenwegFormularDialog`, `RosenwegMasterDetail` und `RosenwegKopf` (über
+`RosenwegGeruest(sitzung: …)`) das Layout der Webseiten; auf dem Handy bleibt
+das App-Layout. Dazu `StatusSchild`, `WarnKarte`, `KennzahlKarte`/`AnteilsBalken`
+und `heikleAktion`. Farben aus dem App-Theme, keine Querlinks. Siehe
+[docs/desktop-ansicht.md](docs/desktop-ansicht.md) und die Seite „Desktop“ der Beispiel-App.
+
 ### Diagramme
 
 ```dart
@@ -596,6 +605,7 @@ Dasselbe läuft bei jedem Push und PR in `.github/workflows/pruefen.yml` auf ein
 | [docs/bedienung.md](docs/bedienung.md) | Bedienung, gleich in allen Apps |
 | [docs/anmeldeschirm.md](docs/anmeldeschirm.md) | Anmeldeschirm je Plattform (Karte, Konto, QR), Karten-Sitzung, was die Apps einrichten |
 | [docs/desktop-meldungen.md](docs/desktop-meldungen.md) | Meldungen am Computer bei geschlossener App: Autostart, Infobereich, Abfrage |
+| [docs/desktop-ansicht.md](docs/desktop-ansicht.md) | Desktop-Ansicht wie die Webseiten: Kopf, Tabelle, Filterleiste, Reiter, Dialog, Kennzahlen, Master-Detail, StatusSchild, heikle Aktionen |
 | [docs/desktop-bausteine.md](docs/desktop-bausteine.md) | CSV-Export, PDF/Druck, Mehrfachauswahl mit Suche, Antragsformular mit Statusliste |
 | [docs/web.md](docs/web.md) | Web-Version unter rosenweg4303.ch/app/<kurzname>/ mit der Anmeldung der Website; Bau, Ausrollen, weitere Apps umstellen |
 | [docs/authentik.md](docs/authentik.md) | was in Authentik eingetragen sein muss, Kerberos |
