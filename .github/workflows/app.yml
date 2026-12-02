@@ -329,6 +329,10 @@ jobs:
           VORHER: ${{ github.event.before }}
           NACHHER: ${{ github.sha }}
           LOS: ${{ steps.v.outputs.los }}
+          VERSION: ${{ steps.v.outputs.version }}
+          PAKET_ID: ${{ inputs.paket }}
+          KATALOG_URL: https://pbx.rosenweg4303.ch/api/apps/index.json
+          GH_TOKEN: ${{ github.token }}
           FREI_LINUX: ${{ steps.v.outputs.linux }}
           FREI_ANDROID: ${{ steps.v.outputs.android }}
           FREI_WINDOWS: ${{ steps.v.outputs.windows }}
@@ -341,7 +345,7 @@ jobs:
           [ -x "$skript" ] || [ -f "$skript" ] || { echo "::error::$skript fehlt"; exit 1; }
           opt=(--ordner "$ORDNER"); [ "$BASIS_LOKAL" = true ] && opt+=(--basis-lokal)
           # Vergleichsstand bestimmen; leer = alles bauen (mit Grund)
-          vergleich=""; grund_alle=""
+          vergleich=""; grund_alle=""; letztes=""
           if [ "$ALLE_BAUEN" = true ]; then grund_alle="Eingabe alle_bauen"
           elif [ "$EREIGNIS" = workflow_dispatch ] && [ "$LOS" != true ]; then grund_alle="von Hand gestartet (workflow_dispatch ohne Release)"
           elif [ "$REF_TYP" = tag ]; then grund_alle="Tag"
@@ -376,13 +380,47 @@ jobs:
             ergebnis=$("$skript" "${opt[@]}" <<<"$dateien")
             grund="$(sed -n 's/^anlass=//p' <<<"$ergebnis"): $(sed -n 's/^grund=//p' <<<"$ergebnis") ($vergleich)"
           fi
+          # Release: Eine Plattform, die sich seit dem letzten Tag nicht geaendert hat, wird trotzdem
+          # gebaut, wenn es fuer sie noch kein veroeffentlichtes Release gibt (Massstab: der Katalog
+          # unter /apps, Rueckfall: die Dateien des GitHub-Releases; unklar = bauen). Sonst bliebe
+          # eine Version haengen, deren Tag zwar steht, die aber nie unter /apps ankam.
+          erzwungen=""; neuer=""
+          if [ "$LOS" = true ] && [ -z "$grund_alle" ]; then
+            vz=$(dirname "$skript")/veroeffentlichte-plattformen.sh
+            if [ -f "$vz" ]; then
+              katalog="${RUNNER_TEMP:-/tmp}/apps-index.json"; assets="${RUNNER_TEMP:-/tmp}/release-dateien.txt"; : > "$assets"; rm -f "$katalog"
+              curl -fsS --retry 2 --max-time 20 -o "$katalog" "$KATALOG_URL" || echo "::notice::Katalog $KATALOG_URL nicht erreichbar: Rueckfall auf die Dateien des GitHub-Releases."
+              # Release-Dateien: wenn der Katalog fehlt, oder fuer ios/web (die der Katalog nicht kennt)
+              if { ! jq -e '.liste | type == "array"' "$katalog" >/dev/null 2>&1; } || [ "$FREI_IOS" = true ] || [ "$FREI_WEB" = true ]; then
+                if [ -n "$letztes" ] && command -v gh >/dev/null 2>&1; then
+                  gh release view "$letztes" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' > "$assets" 2>/dev/null || : > "$assets"
+                fi
+              fi
+              ver=$("$vz" --paket "$PAKET_ID" --katalog "$katalog" --assets "$assets" --version "$VERSION") \
+                || { echo "::warning::veroeffentlichte-plattformen.sh scheitert: alle erlaubten Plattformen werden gebaut."; ver=""; }
+              echo "Veroeffentlicht (Quelle $(sed -n 's/^quelle=//p' <<<"$ver")): $(grep -E '^(linux|android|windows|macos|ios|web)=' <<<"$ver" | tr '\n' ' ')"
+              neuer=$(sed -n 's/^neuer=//p' <<<"$ver")
+              for p in linux android windows macos ios web; do
+                frei=FREI_${p^^}; frei=${!frei}
+                [ "$frei" = true ] || continue
+                if [ -z "$ver" ]; then v=unklar; else v=$(sed -n "s/^$p=//p" <<<"$ver"); fi
+                if [ "$v" != ja ] && [ "$(sed -n "s/^$p=//p" <<<"$ergebnis")" != true ]; then erzwungen="$erzwungen $p"; fi
+              done
+              erzwungen=${erzwungen# }
+              if [ -n "$erzwungen" ]; then
+                echo "::notice::Unveraendert, aber noch nicht veroeffentlicht (kein Eintrag unter /apps bzw. im Release $letztes): $erzwungen wird gebaut."
+                grund="$grund; zusaetzlich gebaut, weil noch nicht veroeffentlicht: $erzwungen"
+              fi
+            fi
+          fi
           echo "$ergebnis"
-          # erlaubt (Aufrufer, Runner-Regeln) UND geaendert
+          # erlaubt (Aufrufer, Runner-Regeln) UND (geaendert ODER noch nicht veroeffentlicht)
           bauen=0; unver=""
           {
             for p in linux android windows macos ios web; do
               frei=FREI_${p^^}; frei=${!frei}
               geaendert=$(sed -n "s/^$p=//p" <<<"$ergebnis")
+              [[ " $erzwungen " == *" $p "* ]] && geaendert=true
               if [ "$frei" = true ] && [ "$geaendert" = true ]; then echo "$p=true"; bauen=$((bauen+1))
               else echo "$p=false"; [ "$frei" = true ] && unver="$unver $p"; fi
             done
@@ -392,7 +430,13 @@ jobs:
             # Artefakte nur, wo sie jemand braucht: Release, von Hand gestartet, oder ausdruecklich
             if { [ "$LOS" = true ] && [ "$bauen" -gt 0 ]; } || [ "$EREIGNIS" = workflow_dispatch ] || [ "$ARTEFAKTE" = true ]; then echo "artefakte=true"; else echo "artefakte=false"; fi
           } >> "$GITHUB_OUTPUT"
-          if [ "$LOS" = true ] && [ "$bauen" -eq 0 ]; then echo "::notice::Neue Version, aber keine Plattform geaendert: kein Release (der Tag folgt mit der naechsten Aenderung)."; fi
+          if [ "$LOS" = true ] && [ "$bauen" -eq 0 ]; then
+            if [ "$neuer" = nein ]; then
+              echo "::notice::Neue Version $VERSION, aber keine Plattform geaendert und /apps bietet sie schon an: kein Release (der Tag folgt mit der naechsten Aenderung)."
+            else
+              echo "::warning::Version $VERSION ist neuer als die unter /apps angebotene (Vergleich: ${neuer:-unklar}), es wird aber nichts gebaut und kein Release angelegt (keine Plattform geaendert oder erlaubt). Ein Release von Hand anstossen oder die Plattformen pruefen."
+            fi
+          fi
           if [ "$bauen" -eq 0 ]; then echo "::notice::Nichts zu bauen ($grund)."; fi
           {
             echo "### Geaenderte Plattformen"
