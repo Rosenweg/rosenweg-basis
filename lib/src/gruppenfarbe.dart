@@ -46,7 +46,10 @@ RosenwegGruppe gruppeAusRechten(RosenwegApp app, Rechte? rechte) {
   final gruen = r.verwalter || r.darfEine(app.farbRechteTechnik);
   if (f.contains(RosenwegGruppe.technik) && gruen) return standard.max(RosenwegGruppe.technik);
   if (f.contains(RosenwegGruppe.verwaltung) && !app.farbNurPruefer) {
-    final blau = app.farbRechte.isEmpty ? r.gruppen.any(istAusschussOderVerwaltung) : r.darfEine(app.farbRechte);
+    // Nennt die App Gruen nicht (Technik hat dort nur den groesseren Umfang), zaehlt
+    // Technik/Praesident/Admin wie Ausschuss/Verwaltung: blau.
+    final blau = r.verwalter ||
+        (app.farbRechte.isEmpty ? r.gruppen.any(istAusschussOderVerwaltung) : r.darfEine(app.farbRechte));
     if (blau) return standard.max(RosenwegGruppe.verwaltung);
   }
   return standard;

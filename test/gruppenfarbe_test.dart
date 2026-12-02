@@ -384,6 +384,27 @@ void main() {
     });
   });
 
+  group('Zwei Stufen ohne Gruen (Technik hat nur den groesseren Umfang)', () {
+    const blauApp = RosenwegApp(
+      kennung: 'ch.rosenweg4303.d', name: 'D', ordner: 'd', beschreibung: '',
+      gruppe: RosenwegGruppe.bewohner, farbGruppen: {RosenwegGruppe.verwaltung},
+    );
+    const blauRecht = RosenwegApp(
+      kennung: 'ch.rosenweg4303.e', name: 'E', ordner: 'e', beschreibung: '',
+      gruppe: RosenwegGruppe.bewohner, farbGruppen: {RosenwegGruppe.verwaltung}, farbRechte: {'termine'},
+    );
+    test('Technik, Praesident und Admin sind dort blau wie Ausschuss/Verwaltung', () {
+      for (final app in [blauApp, blauRecht]) {
+        expect(gruppeAusRechten(app, _r(g: ['technik'])), RosenwegGruppe.verwaltung);
+        expect(gruppeAusRechten(app, _r(g: ['praesident'])), RosenwegGruppe.verwaltung);
+        expect(gruppeAusRechten(app, Rechte.ausAuthMe({'role': 'admin', 'groups': <String>[]})), RosenwegGruppe.verwaltung);
+        expect(gruppeAusRechten(app, _r(g: ['r9-bewohner'])), RosenwegGruppe.bewohner);
+      }
+      expect(gruppeAusRechten(blauApp, _r(g: ['stweg3-ausschuss'])), RosenwegGruppe.verwaltung);
+      expect(gruppeAusRechten(blauRecht, _r(p: {'termine': 'write'})), RosenwegGruppe.verwaltung);
+    });
+  });
+
   group('App-eigener Farb-Pruefer (Salz: Hauswart blau)', () {
     test('Ausschuss und Verwaltung bleiben rot, Technik gruen, ohne den Pruefer zu fragen', () {
       final app = _salzMit((_) async => null);

@@ -5,7 +5,7 @@ Blau = erweitert (mehr als normal, aber keine Verwaltung: Hauswart, Salz-Gruppen
 eigenen STWEG), Gruen = Verwaltung (Technik, Praesident, Admin). Im Code `RosenwegGruppe.bewohner` /
 `verwaltung` / `technik`. Jede App ordnet nur ihre echten Rollen zu (`farbGruppen`, `farbRechte`,
 `farbRechteTechnik`, `farbPruefer`); gibt es nur zwei echte Stufen, nennt sie nur die zwei passenden Farben,
-ohne Unterschiede bleibt sie rot (kein `farbGruppen`, keine Alias). Das Symbol faerbt die Berechtigungsstufe
+hat Technik nur den groesseren Umfang (alle STWEGs) und keine Zusatzfunktion, nennt die App nur `verwaltung`: Technik/Praesident/Admin sind dort blau wie Ausschuss/Verwaltung (ab 0.12.1). Ohne Unterschiede bleibt sie rot (kein `farbGruppen`, keine Alias). Das Symbol faerbt die Berechtigungsstufe
 *in dieser App*, nicht die Gruppe der Person allgemein.
 
 Entscheid Stefan, 28.11.2026: Die Farbe einer App (Thema, Anmeldeschirm, Logo
@@ -116,17 +116,19 @@ Stand 28.11.2026 (Liste und Entscheid: Stefan):
 
 | App | Mindestfarbe | farbGruppen | farbRechte |
 |---|---|---|---|
-| Rosenweg Reparatur | bewohner | verwaltung, technik | reklamationen |
-| Rosenweg Termine | bewohner | verwaltung, technik | – |
-| Rosenweg Unterlagen | bewohner | verwaltung, technik | dokumente (abgeleitet: wer irgendwo in der Ablage schreibt) |
-| Rosenweg ZEV | bewohner | verwaltung, technik | – (Ausschuss/Verwaltung einer STWEG mit ZEV) |
+| Rosenweg Reparatur | bewohner | verwaltung (Technik nur mehr Umfang) | reklamationen |
+| Rosenweg Termine | bewohner | verwaltung | stweg-termine |
+| Rosenweg Unterlagen | bewohner | verwaltung | dokumente (abgeleitet: wer irgendwo in der Ablage schreibt) |
+| Rosenweg ZEV | bewohner | verwaltung | – (Ausschuss/Verwaltung einer STWEG mit ZEV) |
 | Rosenweg Waschküche | bewohner | verwaltung, technik | waschküche-admin |
 | Rosenweg Energie | bewohner | verwaltung, technik | `energie-stweg`; Grün: `energie-config` |
 | Rosenweg Mein Telefon | bewohner | technik | – |
 | Rosenweg Salz | bewohner | technik, verwaltung | – (`farbNurPruefer`: Hauswart/`SALZ_GRUPPEN` blau über `/api/salz/ich`) |
 | Personen | bewohner | technik (blau: Ausschuss/Verwaltung = Grundstufe der App; gruen: „Sofort loeschen“ nur Technik/Praesident) | – |
 | Profil, VM, Wetter, Internet | bewohner | – (immer rot: keine Rollenunterschiede) | |
-| Zutritt, Mail-Freigabe | technik | – (immer grün) | |
+| Zutritt | technik | – (immer grün) | |
+| Mail-Freigabe | verwaltung (Freigeber nach Regel) | technik (Technik/Präsident sehen alle Mails) | – |
+| Projekte, Vollmachten | bewohner | verwaltung (Technik nur mehr Umfang) | projekte-bearbeiten / vollmachten |
 
 Kotlin-Apps: gleiche Logik in commons-rosenweg (cloud). Wechseln tut nur
 Rosenweg Messenger. Die anderen Fossify-Apps bleiben rot; Gerät, Kiosk und
