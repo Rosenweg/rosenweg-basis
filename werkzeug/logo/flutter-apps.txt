@@ -15,7 +15,7 @@ rosenweg-salz|Rosenweg Salz|salz|bewohner|salz|technik
 rosenweg-vm|Rosenweg Virtuelle Computer|monitor|bewohner|vm
 rosenweg-mein-telefon|Rosenweg Mein Telefon|mein-telefon|bewohner|meintelefon|technik
 rosenweg-zutritt|Rosenweg Zutritt|zutritt|technik|zutritt
-rosenweg-waschkueche|Rosenweg Waschküche|waschkueche|bewohner|waschkueche|verwaltung,technik
+rosenweg-waschkueche|Rosenweg Waschküche|waschkueche|bewohner|waschkueche|verwaltung
 rosenweg-reparatur|Rosenweg Reparatur|reparatur|bewohner|reparatur|verwaltung
 rosenweg-wetter|Rosenweg Wetter|wetter|bewohner|wetter
 rosenweg-energie|Rosenweg Energie|energie|bewohner|energie|verwaltung,technik

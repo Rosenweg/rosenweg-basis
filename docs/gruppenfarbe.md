@@ -120,7 +120,7 @@ Stand 28.11.2026 (Liste und Entscheid: Stefan):
 | Rosenweg Termine | bewohner | verwaltung | stweg-termine |
 | Rosenweg Unterlagen | bewohner | verwaltung | dokumente (abgeleitet: wer irgendwo in der Ablage schreibt) |
 | Rosenweg ZEV | bewohner | verwaltung | – (Ausschuss/Verwaltung einer STWEG mit ZEV) |
-| Rosenweg Waschküche | bewohner | verwaltung, technik | waschküche-admin |
+| Rosenweg Waschküche | bewohner | verwaltung (Technik nur mehr Umfang) | waschküche-admin |
 | Rosenweg Energie | bewohner | verwaltung, technik | `energie-stweg`; Grün: `energie-config` |
 | Rosenweg Mein Telefon | bewohner | technik | – |
 | Rosenweg Salz | bewohner | technik, verwaltung | – (`farbNurPruefer`: Hauswart/`SALZ_GRUPPEN` blau über `/api/salz/ich`) |
