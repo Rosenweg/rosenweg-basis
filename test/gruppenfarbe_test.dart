@@ -353,6 +353,22 @@ void main() {
       expect(await RosenwegPlattform.startsymbolSetzen('technik', standard: 'bewohner'), isFalse);
     });
 
+    test('Startsymbol wird bei jeder ermittelten Farbe abgeglichen, auch wenn die gemerkte Farbe schon stimmt', () async {
+      final speicher = AppSpeicher.imSpeicher();
+      await speicher.schreiben('gruppenfarbe', 'technik'); // z. B. aus einer Fassung ohne Alias
+      final s = RosenwegSitzung(_salz, transport: _Wackelig(() => _me(g: ['technik']), fehler: 0));
+      final gesetzt = <RosenwegGruppe>[];
+      final f = GruppenFarbe(s, speicher: speicher, neuVersuche: _schnell, symbolSetzen: (g) async {
+        gesetzt.add(g);
+        return false;
+      });
+      addTearDown(f.dispose);
+      await f.erinnern();
+      await s.starten();
+      await _bis(() => gesetzt.isNotEmpty);
+      expect(gesetzt, [RosenwegGruppe.technik]);
+    });
+
     test('Neustart: gemerkte Farbe steht sofort, falsche gemerkte Farbe wird korrigiert', () async {
       final speicher = AppSpeicher.imSpeicher();
       await speicher.schreiben('gruppenfarbe', 'technik');

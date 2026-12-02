@@ -1,3 +1,11 @@
+## 0.12.1 – Startsymbol wird immer abgeglichen
+
+- **`GruppenFarbe`:** Das Startsymbol (Android-Alias, iOS alternate icon) wird bei jeder ermittelten
+  Farbe mit dem Ist-Zustand abgeglichen, nicht mehr nur bei einem Wechsel der gemerkten Farbe. Vorher
+  blieb das Symbol falsch (z. B. rot bei Technik), wenn die gemerkte Farbe schon stimmte, die Alias aber
+  erst mit einer spaeteren App-Fassung dazukam (Rosenweg Salz). Die Plattform schaltet nur um, wenn etwas
+  abweicht; kein zusaetzliches Flackern.
+
 ## 0.12.0 – Desktop-Ansicht wie die Webseiten
 
 Siehe `docs/desktop-ansicht.md`. Nur Erweiterungen, bestehende Apps laufen unveraendert.

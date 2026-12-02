@@ -1,5 +1,13 @@
 # Gruppenfarbe nach der angemeldeten Person
 
+**Drei feste Stufen in allen Apps** (Entscheid Stefan 02.12.2026): Rot = Grundstufe (normal nutzen, ansehen),
+Blau = erweitert (mehr als normal, aber keine Verwaltung: Hauswart, Salz-Gruppen, Ausschuss/Verwaltung der
+eigenen STWEG), Gruen = Verwaltung (Technik, Praesident, Admin). Im Code `RosenwegGruppe.bewohner` /
+`verwaltung` / `technik`. Jede App ordnet nur ihre echten Rollen zu (`farbGruppen`, `farbRechte`,
+`farbRechteTechnik`, `farbPruefer`); gibt es nur zwei echte Stufen, nennt sie nur die zwei passenden Farben,
+ohne Unterschiede bleibt sie rot (kein `farbGruppen`, keine Alias). Das Symbol faerbt die Berechtigungsstufe
+*in dieser App*, nicht die Gruppe der Person allgemein.
+
 Entscheid Stefan, 28.11.2026: Die Farbe einer App (Thema, Anmeldeschirm, Logo
 in der App, Startsymbol) richtet sich nach der Person, **soweit die App für sie
 etwas freischaltet**. Massgebend ist also die freigeschaltete Funktion, nicht die
@@ -55,7 +63,7 @@ Den Rest macht die Basis ([`GruppenFarbe`](../lib/src/gruppenfarbe.dart),
   Ausschuss/Verwaltung werden nicht automatisch blau. Beispiel Rosenweg Salz:
   `GET /api/salz/ich` mit `darf_sorten_erfassen` (Hauswart, `SALZ_GRUPPEN`)
   gibt `verwaltung` (blau); Technik/Präsident/Admin sind grün über die Rechte.
-- **Startsymbol:** wechselt nur, wenn sich die gemerkte Farbe ändert.
+- **Startsymbol:** wird bei jeder ermittelten Farbe abgeglichen (0.12.1); die Plattform schaltet nur um, wenn das Symbol nicht schon stimmt.
 
 ## Logos und Startsymbole
 
@@ -116,7 +124,8 @@ Stand 28.11.2026 (Liste und Entscheid: Stefan):
 | Rosenweg Energie | bewohner | verwaltung, technik | `energie-stweg`; Grün: `energie-config` |
 | Rosenweg Mein Telefon | bewohner | technik | – |
 | Rosenweg Salz | bewohner | technik, verwaltung | – (`farbNurPruefer`: Hauswart/`SALZ_GRUPPEN` blau über `/api/salz/ich`) |
-| Profil, VM, Wetter | bewohner | – (immer rot) | |
+| Personen | bewohner | technik (blau: Ausschuss/Verwaltung = Grundstufe der App; gruen: „Sofort loeschen“ nur Technik/Praesident) | – |
+| Profil, VM, Wetter, Internet | bewohner | – (immer rot: keine Rollenunterschiede) | |
 | Zutritt, Mail-Freigabe | technik | – (immer grün) | |
 
 Kotlin-Apps: gleiche Logik in commons-rosenweg (cloud). Wechseln tut nur
