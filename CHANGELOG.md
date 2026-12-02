@@ -1,3 +1,23 @@
+## 0.12.0 – Desktop-Ansicht wie die Webseiten
+
+Siehe `docs/desktop-ansicht.md`. Nur Erweiterungen, bestehende Apps laufen unveraendert.
+
+- **`RosenwegKopf`**, **`KontoMenue`**: Kopf mit Logo, App-Name, Konto, ohne Querlinks;
+  `RosenwegGeruest` bekommt `sitzung`, `untertitel`, `band` (Kopf nur ab 840 px, Handy bleibt AppBar).
+- **`RosenwegTabelle`** (`TabellenAktion`): Tabelle mit Sortierung, Zeilenklick, Aktionsspalte,
+  Summenzeile, durchgestrichenen Zeilen; auf dem Handy Kacheln.
+- **`StatusSchild`** (`StatusArt`): ersetzt die fuenf Kopien in den Apps.
+- **`WarnKarte`**: Hinweisband mit Randstreifen, Titel, Aktion.
+- **`frageHeikel`**, **`heikleAktion`**, **`BestaetigungsBand`**: Rueckfrage mit Folgen und Grund,
+  202-Bestaetigung per E-Mail, Band "n Aktionen warten".
+- **`FilterLeiste`**: Suche, Auswahllisten, Chips, Zaehler, Neu laden, Export.
+- **`ReiterLeiste`**, **`ReiterBereich`**: Reiter mit Unterstreichung, Zaehl-Badge, rollenabhaengig.
+- **`RosenwegFormularDialog`**, **`zeigeFormularDialog`**, **`FormularRaster`**: Formular als Dialog (560 px,
+  fester Kopf und Fuss), Handy Vollbild.
+- **`KennzahlKarte`**, **`KennzahlRaster`**, **`AnteilsBalken`**.
+- **`RosenwegMasterDetail`**: zwei Spalten ab 840 px, sonst Detailseite.
+- Beispiel-App: Seite "Desktop".
+
 ## 0.11.1 – Linux/Windows-Bau: pdfium-Download von printing wiederholen
 
 - Behoben: `flutter build linux` scheiterte auf dem eigenen Runner (rosenweg-runner-3, Container debian:13)

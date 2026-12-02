@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 import 'attrappe.dart';
+import 'desktop_beispiel.dart';
 
 const beispielApp = RosenwegApp(
   kennung: 'ch.rosenweg4303.basis.beispiel',
@@ -48,6 +49,7 @@ class BeispielApp extends StatelessWidget {
   Widget build(BuildContext context) => RosenwegGeruest(
         titel: const Text('Rosenweg Bausteine'),
         logo: RosenwegLogo(beispielApp, groesse: 40),
+        sitzung: sitzung,
         maxBreite: null,
         // Fuer Bildschirmfotos: BEISPIEL_ZIEL=1 oeffnet gleich die Liste usw.
         anfangsZiel: int.tryParse(Platform.environment['BEISPIEL_ZIEL'] ?? '') ?? 0,
@@ -57,6 +59,7 @@ class BeispielApp extends StatelessWidget {
           GeruestZiel(titel: 'Formular', symbol: Icons.edit_note, seite: (_) => FormularBeispiel(sitzung: sitzung)),
           GeruestZiel(titel: 'Antrag', symbol: Icons.assignment_outlined, seite: (_) => const AntragBeispiel()),
           GeruestZiel(titel: 'Scannen', symbol: Icons.qr_code_scanner, seite: (_) => const ScannerBeispiel()),
+          GeruestZiel(titel: 'Desktop', symbol: Icons.desktop_windows_outlined, seite: (_) => const DesktopBeispiel()),
           GeruestZiel(titel: 'Dateien', symbol: Icons.upload_file, seite: (_) => DateienBeispiel(sitzung: sitzung, v: v)),
           GeruestZiel(titel: 'PDF', symbol: Icons.picture_as_pdf_outlined, seite: (_) => PdfAnsicht(laden: () => sitzung.dateien.herunterladen('/api/beispiel.pdf'))),
           GeruestZiel(titel: 'Diagramm', symbol: Icons.show_chart, seite: (_) => const DiagrammBeispiel()),
