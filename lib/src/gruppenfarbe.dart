@@ -46,7 +46,10 @@ RosenwegGruppe gruppeAusRechten(RosenwegApp app, Rechte? rechte) {
   final gruen = r.verwalter || r.darfEine(app.farbRechteTechnik);
   if (f.contains(RosenwegGruppe.technik) && gruen) return standard.max(RosenwegGruppe.technik);
   if (f.contains(RosenwegGruppe.verwaltung) && !app.farbNurPruefer) {
-    final blau = app.farbRechte.isEmpty ? r.gruppen.any(istAusschussOderVerwaltung) : r.darfEine(app.farbRechte);
+    // Nennt die App Gruen nicht (Technik hat dort nur den groesseren Umfang), zaehlt
+    // Technik/Praesident/Admin wie Ausschuss/Verwaltung: blau.
+    final blau = r.verwalter ||
+        (app.farbRechte.isEmpty ? r.gruppen.any(istAusschussOderVerwaltung) : r.darfEine(app.farbRechte));
     if (blau) return standard.max(RosenwegGruppe.verwaltung);
   }
   return standard;
@@ -100,6 +103,9 @@ class GruppenFarbe extends ValueNotifier<RosenwegGruppe> with WidgetsBindingObse
   Rechte? _gesehen;
   DateTime? _geladenUm;
   bool _beobachtet = false;
+
+  /// Farbe, fuer die das Startsymbol in dieser Sitzung zuletzt abgeglichen wurde.
+  RosenwegGruppe? _symbolFuer;
 
   static const _schluessel = 'gruppenfarbe';
 
@@ -250,19 +256,33 @@ class GruppenFarbe extends ValueNotifier<RosenwegGruppe> with WidgetsBindingObse
   }
 
   void _setzen(RosenwegGruppe g) {
-    if (g == value) return;
-    Protokoll.schreiben('Gruppenfarbe ${value.name} -> ${g.name}');
-    value = g;
-    unawaited(_merken(g));
+    if (g != value) {
+      Protokoll.schreiben('Gruppenfarbe ${value.name} -> ${g.name}');
+      value = g;
+      unawaited(_merken(g));
+    }
+    // Startsymbol bei jeder (neu) ermittelten Farbe mit dem Ist-Zustand abgleichen, nicht nur
+    // bei einem Wechsel der gemerkten Farbe: die gemerkte Farbe kann schon stimmen, das Symbol
+    // aber nicht (Alias erst mit einer spaeteren Fassung der App dazugekommen, "Daten loeschen",
+    // anderer Launcher). Die Plattform schaltet nur um, wenn wirklich etwas abweicht.
+    if (_symbolFuer != g) {
+      _symbolFuer = g;
+      unawaited(_symbolAbgleichen(g));
+    }
+  }
+
+  Future<void> _symbolAbgleichen(RosenwegGruppe g) async {
+    try {
+      await (_symbolSetzen ?? _standardSymbol)(g);
+    } catch (e) {
+      Protokoll.schreiben('Gruppenfarbe: Startsymbol ging nicht', e);
+    }
   }
 
   Future<void> _merken(RosenwegGruppe g) async {
     try {
       final s = _speicher ??= await AppSpeicher.app();
-      final vorher = RosenwegGruppe.ausName('${await s.lesen(_schluessel) ?? ''}') ?? _app.standardGruppe;
       await s.schreiben(_schluessel, g.name);
-      // Startsymbol nur bei echtem Wechsel gegenueber dem zuletzt gesetzten
-      if (vorher != g) await (_symbolSetzen ?? _standardSymbol)(g);
     } catch (e) {
       Protokoll.schreiben('Gruppenfarbe: merken/Startsymbol ging nicht', e);
     }

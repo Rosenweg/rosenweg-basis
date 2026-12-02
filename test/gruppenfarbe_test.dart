@@ -353,6 +353,22 @@ void main() {
       expect(await RosenwegPlattform.startsymbolSetzen('technik', standard: 'bewohner'), isFalse);
     });
 
+    test('Startsymbol wird bei jeder ermittelten Farbe abgeglichen, auch wenn die gemerkte Farbe schon stimmt', () async {
+      final speicher = AppSpeicher.imSpeicher();
+      await speicher.schreiben('gruppenfarbe', 'technik'); // z. B. aus einer Fassung ohne Alias
+      final s = RosenwegSitzung(_salz, transport: _Wackelig(() => _me(g: ['technik']), fehler: 0));
+      final gesetzt = <RosenwegGruppe>[];
+      final f = GruppenFarbe(s, speicher: speicher, neuVersuche: _schnell, symbolSetzen: (g) async {
+        gesetzt.add(g);
+        return false;
+      });
+      addTearDown(f.dispose);
+      await f.erinnern();
+      await s.starten();
+      await _bis(() => gesetzt.isNotEmpty);
+      expect(gesetzt, [RosenwegGruppe.technik]);
+    });
+
     test('Neustart: gemerkte Farbe steht sofort, falsche gemerkte Farbe wird korrigiert', () async {
       final speicher = AppSpeicher.imSpeicher();
       await speicher.schreiben('gruppenfarbe', 'technik');
@@ -365,6 +381,27 @@ void main() {
       await _bis(() => f.value == RosenwegGruppe.bewohner);
       expect(f.value, RosenwegGruppe.bewohner);
       await _bis(() => speicher.lesen('gruppenfarbe').toString().isNotEmpty);
+    });
+  });
+
+  group('Zwei Stufen ohne Gruen (Technik hat nur den groesseren Umfang)', () {
+    const blauApp = RosenwegApp(
+      kennung: 'ch.rosenweg4303.d', name: 'D', ordner: 'd', beschreibung: '',
+      gruppe: RosenwegGruppe.bewohner, farbGruppen: {RosenwegGruppe.verwaltung},
+    );
+    const blauRecht = RosenwegApp(
+      kennung: 'ch.rosenweg4303.e', name: 'E', ordner: 'e', beschreibung: '',
+      gruppe: RosenwegGruppe.bewohner, farbGruppen: {RosenwegGruppe.verwaltung}, farbRechte: {'termine'},
+    );
+    test('Technik, Praesident und Admin sind dort blau wie Ausschuss/Verwaltung', () {
+      for (final app in [blauApp, blauRecht]) {
+        expect(gruppeAusRechten(app, _r(g: ['technik'])), RosenwegGruppe.verwaltung);
+        expect(gruppeAusRechten(app, _r(g: ['praesident'])), RosenwegGruppe.verwaltung);
+        expect(gruppeAusRechten(app, Rechte.ausAuthMe({'role': 'admin', 'groups': <String>[]})), RosenwegGruppe.verwaltung);
+        expect(gruppeAusRechten(app, _r(g: ['r9-bewohner'])), RosenwegGruppe.bewohner);
+      }
+      expect(gruppeAusRechten(blauApp, _r(g: ['stweg3-ausschuss'])), RosenwegGruppe.verwaltung);
+      expect(gruppeAusRechten(blauRecht, _r(p: {'termine': 'write'})), RosenwegGruppe.verwaltung);
     });
   });
 
