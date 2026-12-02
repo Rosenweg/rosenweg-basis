@@ -55,10 +55,10 @@ jobs:
             ca-certificates clang cmake ninja-build pkg-config xz-utils curl unzip git zstd \
             libgtk-3-dev liblzma-dev libstdc++-14-dev libsecret-1-dev libjsoncpp-dev libayatana-appindicator3-dev >/dev/null
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Flutter-Cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/rosenweg-flutter-ci
           key: flutter-beispiel-linux-${{ env.FLUTTER_VERSION }}-${{ env.FLUTTER_SHA256 }}-${{ hashFiles('pubspec.yaml', 'example/pubspec.lock') }}
@@ -105,11 +105,11 @@ jobs:
       ANDROID_CMDLINE_TOOLS: "13114758"
       ANDROID_CMDLINE_TOOLS_SHA256: 7ec965280a073311c339e571cd5de778b9975026cfcbe79f2b1cdcb1e15317ee
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - &werkzeug-cache
         name: Werkzeug-Cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/rosenweg-flutter-ci
           key: android-beispiel-${{ env.FLUTTER_VERSION }}-${{ env.FLUTTER_SHA256 }}-${{ env.JDK_SHA256 }}-${{ env.ANDROID_CMDLINE_TOOLS_SHA256 }}-${{ hashFiles('example/pubspec.lock', 'android/*.kts', 'example/android/**/*.kts') }}
@@ -174,7 +174,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -197,7 +197,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -231,7 +231,7 @@ jobs:
       # Rosenweg-Schluessel (wie signatur_sha256 in app.yml und /apps-Index)
       SOLL: 7b3bac26e82b6103546b96861dcf1bb89b3239424ff11fdf684975cf78c5a5ae
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - *werkzeug-cache
 

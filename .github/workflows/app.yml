@@ -229,7 +229,7 @@ jobs:
       artefakte: ${{ steps.g.outputs.artefakte }}
     steps:
       # ganze Geschichte und Tags: der Vergleich der geaenderten Dateien braucht sie
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -237,7 +237,7 @@ jobs:
       # rosenweg-basis selbst (basis_lokal) die Fassung des eigenen Standes.
       - name: Werkzeug der Basis
         if: ${{ !inputs.basis_lokal }}
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: Rosenweg/rosenweg-basis
           ref: main
@@ -492,10 +492,10 @@ jobs:
           # git den pub-Cache als "dubious ownership" ab (mein-telefon, 28.11.2026).
           git config --global --add safe.directory '*'
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Flutter-Cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/rosenweg-flutter-ci
           key: flutter-${{ github.job }}-${{ inputs.flutter_version }}-${{ inputs.flutter_sha256 }}-${{ hashFiles(format('{0}/pubspec.lock', inputs.ordner), format('{0}/pubspec.yaml', inputs.ordner)) }}
@@ -579,7 +579,7 @@ jobs:
           cp linux/paket/out/*.deb ausgabe/
           (cd ausgabe && sha256sum ./*.deb)
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: needs.version.outputs.artefakte == 'true'
         with:
           name: ${{ inputs.app }}-linux
@@ -622,10 +622,10 @@ jobs:
           # Wie im Linux-Job: Caches auf den eigenen Runnern gehoeren dem Benutzer runner
           git config --global --add safe.directory '*'
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Flutter-Cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/rosenweg-flutter-ci
           key: flutter-${{ github.job }}-${{ inputs.flutter_version }}-${{ inputs.flutter_sha256 }}-${{ hashFiles(format('{0}/pubspec.lock', inputs.ordner), format('{0}/pubspec.yaml', inputs.ordner)) }}
@@ -694,7 +694,7 @@ jobs:
           # Rauchtest: Archiv enthaelt Seite, Start und Programm
           [ "$(tar -tzf "ausgabe/$APP-web.tar.gz" | grep -cE '^\./(index\.html|flutter_bootstrap\.js|main\.dart\.js|rosenweg-web\.json)$')" = 4 ]
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: needs.version.outputs.artefakte == 'true'
         with:
           name: ${{ inputs.app }}-web
@@ -727,7 +727,7 @@ jobs:
       ANDROID_CMDLINE_TOOLS: "13114758"
       ANDROID_CMDLINE_TOOLS_SHA256: 7ec965280a073311c339e571cd5de778b9975026cfcbe79f2b1cdcb1e15317ee
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Muster rosenweg-salz android.yml: alles als feste Versionen mit
       # Pruefsumme (nicht das vorinstallierte SDK des Runners), im actions/cache;
@@ -738,7 +738,7 @@ jobs:
       # gleichzeitig in denselben Ordner (Gradle-Cache kaputt, reparatur#4).
       - name: Werkzeug-Cache
         if: runner.environment == 'github-hosted'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cache/rosenweg-flutter-ci
@@ -845,7 +845,7 @@ jobs:
         if: always() && needs.version.outputs.los == 'true'
         run: rm -f "$RUNNER_TEMP/rosenweg.jks"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: needs.version.outputs.artefakte == 'true'
         with:
           name: ${{ inputs.app }}-android
@@ -867,7 +867,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: subosito/flutter-action@v2
         with:
@@ -952,7 +952,7 @@ jobs:
         if: always() && needs.version.outputs.los == 'true'
         run: rm -f "$RUNNER_TEMP/signieren.pfx"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: needs.version.outputs.artefakte == 'true'
         with:
           name: ${{ inputs.app }}-windows
@@ -968,7 +968,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: subosito/flutter-action@v2
         with:
@@ -1021,7 +1021,7 @@ jobs:
           rm -f "$RUNNER_TEMP/notar.p8"
           security delete-keychain "$RUNNER_TEMP/signieren.keychain-db" 2>/dev/null || true
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: needs.version.outputs.artefakte == 'true'
         with:
           name: ${{ inputs.app }}-macos
@@ -1037,7 +1037,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: subosito/flutter-action@v2
         with:
@@ -1062,7 +1062,7 @@ jobs:
           (cd ausgabe && zip -qry "$APP-$VERSION-ios-unsigniert.ipa" Payload && rm -rf Payload)
           ls -la ausgabe
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: needs.version.outputs.artefakte == 'true'
         with:
           name: ${{ inputs.app }}-ios-unsigniert
@@ -1119,19 +1119,19 @@ jobs:
       ST_ANDROID: ${{ needs.android.result }}
       ST_WEB: ${{ needs.web.result }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: needs.linux.result == 'success'
         with:
           name: ${{ inputs.app }}-linux
           path: ausgabe
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: needs.android.result == 'success'
         with:
           name: ${{ inputs.app }}-android
           path: ausgabe
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: needs.web.result == 'success'
         with:
           name: ${{ inputs.app }}-web
@@ -1156,7 +1156,7 @@ jobs:
       # (PHASE im Job-env).
       - &release_schritt
         name: Release (Dateien, Text, /apps)
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const fs = require('fs');
@@ -1283,11 +1283,11 @@ jobs:
       SEITE: ${{ inputs.stationen_seite }}
       HAT_APP: ${{ secrets.PAKETE_APP_ID != '' && secrets.PAKETE_APP_KEY != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: app
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: ${{ inputs.app }}-linux
           path: ausgabe
@@ -1333,14 +1333,14 @@ jobs:
       - name: Zugang zu os-stationen
         id: zugang
         if: env.HAT_APP == 'true'
-        uses: actions/create-github-app-token@v1
+        uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ secrets.PAKETE_APP_ID }}
           private-key: ${{ secrets.PAKETE_APP_KEY }}
           owner: Rosenweg
           repositories: os-stationen
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: env.HAT_APP == 'true'
         with:
           repository: Rosenweg/os-stationen
@@ -1492,7 +1492,7 @@ jobs:
     steps:
       # alle vorhandenen Artefakte (fuer SHA256SUMS ueber alles); fehlende
       # Plattformen haben keins
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           pattern: ${{ inputs.app }}-*

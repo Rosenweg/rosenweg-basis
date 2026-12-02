@@ -61,7 +61,7 @@ jobs:
         id: zugang
         if: env.FORK != 'true' && env.PRIVAT != 'true' && env.HAT_APP == 'true'
         continue-on-error: true
-        uses: actions/create-github-app-token@v1
+        uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ secrets.PAKETE_APP_ID }}
           private-key: ${{ secrets.PAKETE_APP_KEY }}
@@ -69,7 +69,7 @@ jobs:
 
       - name: Runner waehlen
         id: w
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           TOKEN: ${{ steps.zugang.outputs.token }}
         with:
