@@ -10,6 +10,8 @@
 #     (docs/runner-waechter.md in Rosenweg/Website) zuschalten kann. Sind alle
 #     belegt, GitHub-gehostet: beide arbeiten die Warteschlange gemeinsam ab.
 #     Ohne Zugang zur API (kein Secret, Fehler) ebenfalls GitHub-gehostet.
+#   * Variable RUNNER_WAHL=github (Repo oder Organisation): ein oeffentliches
+#     Repo nimmt immer GitHub-gehostete, z. B. wenn die eigenen Knoten ueberlastet sind.
 #   * macOS und iOS bleiben immer bei GitHub (dafuer ist dieser Workflow nicht
 #     da).
 #
@@ -56,6 +58,7 @@ jobs:
       # Fork: Ereignis aus einem anderen Repo als dem des Aufrufers
       FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
       PRIVAT: ${{ github.event.repository.private }}
+      RUNNER_WAHL: ${{ vars.RUNNER_WAHL }}
     steps:
       - name: Zugang zur Runner-Liste
         id: zugang
@@ -88,6 +91,8 @@ jobs:
               return setze(LINUX_GH, WIN_GH, 'Fork: GitHub-gehostet');
             if (process.env.PRIVAT === 'true')
               return setze(LINUX_EIGEN, WIN_EIGEN, 'privates Repo: eigene Runner');
+            if (process.env.RUNNER_WAHL === 'github')
+              return setze(LINUX_GH, WIN_GH, 'RUNNER_WAHL=github: GitHub-gehostet');
             if (!process.env.TOKEN)
               return setze(LINUX_GH, WIN_GH, 'kein Zugang zur Runner-Liste: GitHub-gehostet');
             try {
