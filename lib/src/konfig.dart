@@ -14,7 +14,7 @@ class RosenwegKonfig {
     this.clientId = 'rosenweg-apps',
     this.scopes = 'openid email profile offline_access',
     this.api = 'https://rosenweg4303.ch',
-    this.hausDnsName = 'location.rosenweg4303.ch',
+    this.hausDnsName = 'location',
     this.hausDnsWert = 'Rosenweg GBT',
     this.hausDnsZeit = const Duration(milliseconds: 1500),
     this.anmeldungHoechstensAlt = const Duration(days: 30),
