@@ -1,3 +1,13 @@
+## 0.12.2 – „Im Haus?“ am selben Anker wie Laptops und geteilte Telefone
+
+- **`HausErkennung`:** Gefragt wird neu der TXT-Eintrag der lokalen TLD `location.` (vorher
+  `location.rosenweg4303.ch`), Wert unveraendert „Rosenweg GBT“. Eine TLD, die es oeffentlich nicht
+  gibt, kann niemand versehentlich veroeffentlichen; die Laptops (os-stationen) pruefen seit August
+  2026 so, die geteilten Telefone seit Dezember 2026.
+- **Linux:** Steht in `/etc/resolv.conf` nur der Stub von systemd-resolved, fragt `systemDnsServer`
+  die Server aus `/run/systemd/resolve/resolv.conf` – der Stub reicht einlabelige Namen per Vorgabe
+  nicht weiter.
+
 ## 0.12.1 – Startsymbol wird immer abgeglichen
 
 - **`GruppenFarbe`:** Das Startsymbol (Android-Alias, iOS alternate icon) wird bei jeder ermittelten
