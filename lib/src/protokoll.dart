@@ -127,7 +127,9 @@ class Protokoll {
     if (fehler != null) zeile.write(': $fehler');
     if (stapel != null) zeile.write('\n$stapel');
     mithoeren?.call('$zeile');
-    if (kIsWeb) debugPrint('$zeile'); // Konsole des Browsers
+    // Browser: Konsole. Android: logcat (Tag "flutter"), weil die Datei im
+    // App-Cache ohne Root nicht lesbar ist – so ist Fehlersuche per adb moeglich.
+    if (kIsWeb || defaultTargetPlatform == TargetPlatform.android) debugPrint('$zeile');
     try {
       _konsoleOderNichts?.writeln(zeile);
     } catch (_) {
