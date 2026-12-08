@@ -223,9 +223,19 @@ class KartenSitzung implements Zugangsquelle {
 
   // ── Zugang ──
 
+  /// Laufende Erneuerung; weitere Aufrufe warten darauf. Zwei Erneuerungen
+  /// gleichzeitig (z. B. beim Start mehrere Abfragen) ueberschreiben am Server
+  /// gegenseitig die Herausforderung, eine scheitert mit "unterschrift" und
+  /// meldete die App ab, obwohl die andere geklappt hatte.
+  Future<String?>? _erneuernLaeuft;
+
   @override
-  Future<String?> zugangsToken() async {
-    if (_zugang != null && _jetzt().isBefore(_zugangBis.subtract(const Duration(minutes: 1)))) return _zugang;
+  Future<String?> zugangsToken() {
+    if (_zugang != null && _jetzt().isBefore(_zugangBis.subtract(const Duration(minutes: 1)))) return Future.value(_zugang);
+    return _erneuernLaeuft ??= _zugangHolen().whenComplete(() => _erneuernLaeuft = null);
+  }
+
+  Future<String?> _zugangHolen() async {
     final id = await _speicher.lesen(_sitzung);
     if (id == null) return null;
     final privat = await _speicher.lesen(_schluessel);
