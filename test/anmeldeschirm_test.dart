@@ -39,6 +39,10 @@ class _Server {
   String? schluessel;
   var handyBestaetigt = false;
   var abgemeldet = false;
+  var erneuert = 0;
+  // Wie der Server: jede Herausforderung ersetzt die vorige und gilt nur einmal
+  var herausforderungen = 0;
+  String? herausforderung;
 
   MockClient get client => MockClient((r) async {
         anfragen.add(r.url.path);
@@ -58,8 +62,15 @@ class _Server {
             if (!handyBestaetigt) return j(202, {'status': 'wartet'});
             return j(200, {'ok': true, 'sitzung': 'ks_2', 'zugang': 'rw_app_h', 'expires_in': 900, 'name': 'Anna Muster', 'email': 'anna@x.ch'});
           case '/api/apps/sitzung/erneuern':
-            if (b['unterschrift'] == null) return j(200, {'herausforderung': 'h1'});
-            final ok = GeraeteSchluessel.pruefen(schluessel!, 'rw-app-sitzung-erneuern\n${b['sitzung']}\nh1', b['unterschrift'] as String);
+            if (b['unterschrift'] == null) {
+              herausforderung = 'h${++herausforderungen}';
+              return j(200, {'herausforderung': herausforderung});
+            }
+            erneuert++;
+            final h = herausforderung;
+            herausforderung = null;
+            final ok = h != null && b['herausforderung'] == h &&
+                GeraeteSchluessel.pruefen(schluessel!, 'rw-app-sitzung-erneuern\n${b['sitzung']}\n$h', b['unterschrift'] as String);
             return ok ? j(200, {'ok': true, 'zugang': 'rw_app_neu', 'expires_in': 900}) : j(401, {'grund': 'unterschrift'});
           case '/api/apps/sitzung/abmelden':
             abgemeldet = r.headers['authorization'] == 'Bearer rw_app_neu' || r.headers['authorization'] == 'Bearer rw_app_a';
@@ -132,6 +143,13 @@ void main() {
     // Zugang abgelaufen: erneuern mit Unterschrift
     s.karte!.zugangUngueltig();
     expect(await t.runAsync(() => s.karte!.zugangsToken()), 'rw_app_neu');
+
+    // Mehrere Abfragen gleichzeitig (App-Start): nur eine Erneuerung, alle bekommen den Zugang
+    s.karte!.zugangUngueltig();
+    final vorher = server.erneuert;
+    final alle = await t.runAsync(() => Future.wait([for (var i = 0; i < 3; i++) s.karte!.zugangsToken()]));
+    expect(alle, ['rw_app_neu', 'rw_app_neu', 'rw_app_neu']);
+    expect(server.erneuert - vorher, 1);
 
     // Anmeldung in den Einstellungen: echter Stand
     await t.pumpWidget(MaterialApp(home: Scaffold(body: AnmeldungKarte(sitzung: s))));
