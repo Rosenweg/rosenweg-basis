@@ -1,3 +1,10 @@
+## 0.12.3 – Anmeldung haelt ueber einen Neustart
+
+- **`KartenSitzung`:** Nur noch eine Erneuerung des Zugangs gleichzeitig. Beim Start holten
+  mehrere Abfragen zugleich eine Herausforderung, die zweite ersetzte am Server die erste, die
+  erste Unterschrift scheiterte und die App meldete sich ab. Betroffen waren alle Flutter-Apps mit
+  Handy- oder QR-Anmeldung (Rosenweg TV, VM auf macOS).
+
 ## 0.12.2 – „Im Haus?“ am selben Anker wie Laptops und geteilte Telefone
 
 - **`HausErkennung`:** Gefragt wird neu der TXT-Eintrag der lokalen TLD `location.` (vorher
