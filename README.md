@@ -32,7 +32,7 @@ Was drin ist:
 - **Anmeldung** mit dem Rosenweg-Konto (Authentik `rosenweg-apps`, PKCE), danach 30 Tage still; an Stationen und Windows-Rechnern der Domäne per Kerberos ganz ohne Browser.
 - **API-Client** mit verständlichen Fehlern (Server weg, zu viele Anfragen, keine Berechtigung, neu anmelden).
 - **Geteilte Telefone:** Anfragen über Rosenweg Gerät, ohne eigenes Token.
-- **Aussehen und Bausteine:** Thema, Farben, Anmeldeschirm, Fehler- und Ladeanzeige, „Über“ mit GPL.
+- **Aussehen und Bausteine:** Thema, Farben, Anmeldeschirm, Fehler- und Ladeanzeige, Konto-Menü mit einheitlicher Einstellungsseite und „Über“-Seite (GPL).
 - **Bausteine für Apps (0.6.0):** Rechte aus `auth/me` mit „nur sichtbar mit Recht X“ und Stufe der Anmeldung, Listen mit Suche/Filter/Cursor und Desktop-Tabelle, Formulare mit Fehlern der API am Feld, QR-/Strichcode-Scannen auf allen Plattformen, Rosenweg-Karte in der App lesen (NFC am Handy, USB-Leser über PC/SC am Computer), Dateien hoch- und herunterladen mit Fortschritt, PDF-Ansicht.
 - **Logo-Baukasten** für alle App-Logos (Turm, Weg und Rose mit App-Zeichen).
 
@@ -75,8 +75,9 @@ void main() => rosenwegStarten(app, (sitzung) => MeineSeite(api: sitzung.api));
 | Fehler | ganzer Satz mit „Nochmals“; ein kurzer Server-Neustart meldet niemanden ab |
 | Heikle Aktionen (Passwort) | API antwortet `403 reauth`, die App bietet „Jetzt neu anmelden“ an und macht danach selbst weiter |
 | Geteiltes Telefon | keine Anmeldung und kein „Abmelden“ in der App – das macht Rosenweg Gerät (Karte); wechselt die Person, baut sich die App neu |
+| Einstellungen, Über | Konto-Menü → „Einstellungen“: oben Anmeldung, Updates, Computer, Über (gleich in allen Apps), darunter die Einstellungen der App; „Über“ als eigene Seite |
 
-Mehr: [docs/bedienung.md](docs/bedienung.md).
+Mehr: [docs/bedienung.md](docs/bedienung.md), [docs/ueber-und-einstellungen.md](docs/ueber-und-einstellungen.md).
 
 ## Aufbau (öffentliche API)
 
@@ -95,6 +96,7 @@ Mehr: [docs/bedienung.md](docs/bedienung.md).
 | Aussehen | `rosenwegThema`, `RosenwegFarben` (Rot `#D32F2F`, Grundton `#8B1E3F`), deutsche Texte (de-CH) |
 | Gerüst | `RosenwegGeruest` (Handy: Navigation unten; ab 840 px Seitenleiste links, Inhalt mittig begrenzt), `RosenwegSpalten` (zwei Spalten am Desktop), `RosenwegInhalt` (max. Breite), `Fensterklasse` (kompakt/mittel/breit/sehrBreit) |
 | Bausteine | `AnmeldeSchirm`, `FehlerAnzeige`, `LadeAnzeige`, `Abschnitt`, `Hinweis`, `zeigeMeldung`, `frage`, `zeigeUeber`, `RosenwegLogo` |
+| Über und Einstellungen | `KontoMenue`/`KontoMenuePunkt`, `zeigeEinstellungen`, `RosenwegEinstellungenSeite`, `EinstellungsAbschnitt`, `EinstellungsSchalter`, `EinstellungsAuswahl`, `EinstellungsLink`, `EinstellungsWert`, `RosenwegUeberSeite` ([docs/ueber-und-einstellungen.md](docs/ueber-und-einstellungen.md)) |
 | Rechte | `RosenwegRechte` (`sitzung.rechte`), `Rechte`, `Zugriff`, `Anmeldestufe`, `sitzung.darf(...)`, `NurMit`, `RechteBereich`, `KeineBerechtigungAnzeige`, `StufeNoetigAnzeige`, `mitBestaetigung`, `BestaetigungPerEmail` + `zeigeEmailBestaetigung` (202 „Bestätigung per E-Mail“ bei heiklen Aktionen mit der Karte) |
 | Listen | `ListenSteuerung` (Server oder `.lokal`), `apiListe`, `seiteLesen`, `ListenFilter`, `ListenSortierung`, `RosenwegListe`, `ListenSpalte` |
 | Formulare | `RosenwegFormular`, `FormularSteuerung`, `TextFeld`, `BetragFeld` (Rappen), `DatumFeld`, `ZeitFeld`, `AuswahlFeld`, `SchalterFeld`, `SuchAuswahlFeld`, `auswahlSuchen`, `Pruefen`, `loeschenBestaetigen`, `betragLesen/betragText`, `datumText`, `zeitText` |
@@ -515,7 +517,7 @@ Jede Portal-Funktion wird eine eigene App (Plan „Alle Portal-Funktionen als Fl
 | Teil | Inhalt |
 |---|---|
 | Start | `rosenwegStarten`: Logdatei, Fehlerfang, Anmeldeschirm der Basis (Karte, QR, Konto; Station still per Kerberos; geteiltes Telefon über Rosenweg Gerät), Updater |
-| Seiten | `RosenwegGeruest` mit zwei Bereichen (Handy: unten, ab 840 px: Leiste links), Menü „Anmeldung“, „Über“, „Abmelden“ (nicht auf geteilten Telefonen), Beispiel-API-Aufruf mit Laden/Fehler/Nochmals |
+| Seiten | `RosenwegGeruest` mit zwei Bereichen (Handy: unten, ab 840 px: Leiste links), Konto-Menü der Basis „Einstellungen“ (mit Beispiel-Abschnitt der App), „Über“, „Abmelden“ (nicht auf geteilten Telefonen), Beispiel-API-Aufruf mit Laden/Fehler/Nochmals |
 | Deutsch | de-CH, auch Flutters eigene Dialoge (aus `RosenwegRahmen`) |
 | Attrappe | `lib/attrappe.dart`, `--dart-define=RW_ATTRAPPE=1`: ohne Server; Widget-Tests Handy/Desktop/Fehler; Bildschirmfotos mit `RW_FOTO=…` |
 | Fenster | kleinste Grösse 400×560 auf Linux, macOS, Windows |
@@ -605,6 +607,7 @@ Dasselbe läuft bei jedem Push und PR in `.github/workflows/pruefen.yml` auf ein
 | [docs/bedienung.md](docs/bedienung.md) | Bedienung, gleich in allen Apps |
 | [docs/anmeldeschirm.md](docs/anmeldeschirm.md) | Anmeldeschirm je Plattform (Karte, Konto, QR), Karten-Sitzung, was die Apps einrichten |
 | [docs/desktop-meldungen.md](docs/desktop-meldungen.md) | Meldungen am Computer bei geschlossener App: Autostart, Infobereich, Abfrage |
+| [docs/ueber-und-einstellungen.md](docs/ueber-und-einstellungen.md) | Konto-Menü, eine Einstellungsseite je App (Rosenweg-Teil oben), Über-Seite, Umzug der Apps |
 | [docs/desktop-ansicht.md](docs/desktop-ansicht.md) | Desktop-Ansicht wie die Webseiten: Kopf, Tabelle, Filterleiste, Reiter, Dialog, Kennzahlen, Master-Detail, StatusSchild, heikle Aktionen |
 | [docs/desktop-bausteine.md](docs/desktop-bausteine.md) | CSV-Export, PDF/Druck, Mehrfachauswahl mit Suche, Antragsformular mit Statusliste |
 | [docs/web.md](docs/web.md) | Web-Version unter rosenweg4303.ch/app/<kurzname>/ mit der Anmeldung der Website; Bau, Ausrollen, weitere Apps umstellen |

@@ -15,6 +15,10 @@ So verhalten sich alle Apps, die auf rosenweg-basis aufbauen.
   niemanden ab.
 - Heikle Aktionen (Passwort): die API antwortet `403 reauth`, die App bietet
   „Jetzt neu anmelden“ an und macht danach selbst weiter.
+- Konto-Menü: „Einstellungen“, eigene Punkte der App, „Über …“, „Abmelden“ (mit
+  Rückfrage). Die Einstellungsseite hat oben den Rosenweg-Teil (Anmeldung, Updates,
+  am Computer die Meldungen bei geschlossener App, Über), darunter die Einstellungen
+  der App; siehe [ueber-und-einstellungen.md](ueber-und-einstellungen.md).
 - Geteilte Telefone: keine eigene Anmeldung, kein „Abmelden“ in der App —
   das macht Rosenweg Gerät (Karte). Die Anfragen gehen über Rosenweg Gerät
   (`portal_anfrage`, ab v236) und die Telefonanlage; die App sieht kein Token.
