@@ -1,3 +1,16 @@
+## 0.13.1 – Zurueck auf der Startseite: Hintergrund statt Beenden (Android)
+
+Meldung Stefan 09.12.2026: "mit der Zuruecktaste wird man je nach Telefon abgemeldet".
+
+- **`RosenwegRahmen`:** "Zurueck" auf der untersten Seite schickt die App auf Android in den Hintergrund
+  (`RosenwegPlattform.inDenHintergrund`, Kotlin `moveTaskToBack`) statt `finish()`. Bisher beendete Flutter
+  die Activity; je nach Telefon (Android bis 15, Hersteller) endete danach auch der Prozess samt dem
+  Zugang im Speicher, und die App startete beim naechsten Oeffnen kalt. Geht der Hintergrund nicht,
+  wird wie bisher beendet. Geoeffnete Seiten, Dialoge und Formulare schliessen sich wie gewohnt.
+- Anmeldeschirm aus dem Teil ohne Anmeldung (iOS, Desktop): "Zurueck" fuehrt in diesen Teil zurueck wie
+  der Pfeil oben links, statt die App zu schliessen.
+- Neu exportiert: `ZurueckAufDerStartseite`. Bestehende Apps bauen unveraendert.
+
 ## 0.13.0 – Über und Einstellungen gleich in allen Apps
 
 Siehe `docs/ueber-und-einstellungen.md` (Entscheid Stefan 09.12.2026). Bestehende Apps bauen unveraendert.

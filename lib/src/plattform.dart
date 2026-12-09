@@ -46,6 +46,13 @@ class RosenwegPlattform {
     }
   }
 
+  /// Android: die App wie mit "Home" in den Hintergrund schicken
+  /// (`Activity.moveTaskToBack`), statt sie mit "Zurueck" zu beenden. So
+  /// bleibt sie samt Anmeldung im Speicher, wie es Android ab 12 fuer
+  /// Start-Activities selbst macht. false = ging nicht (kein Android, keine
+  /// Activity); dann beendet der Aufrufer die App wie bisher.
+  static Future<bool> inDenHintergrund() async => await _rufen<bool>('inDenHintergrund') ?? false;
+
   /// Rosenweg Geraet installiert? (geteiltes Telefon, nur Android)
   static Future<bool> geraetDa() async => await _rufen<bool>('geraetDa') ?? false;
 
