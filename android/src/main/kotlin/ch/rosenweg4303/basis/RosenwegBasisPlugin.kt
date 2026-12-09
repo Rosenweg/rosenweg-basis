@@ -30,6 +30,7 @@ import java.util.concurrent.Executors
  *  - dnsServer               DNS-Server des aktiven Netzes (Haus-Erkennung)
  *  - ruecksprungAusstehend   Ruecksprung der Anmeldung, der kam, bevor Dart lauschte
  *                            (App war im Hintergrund beendet); einmalig
+ *  - inDenHintergrund        "Zurueck" auf der Startseite: moveTaskToBack statt finish() -> true = ging
  *  - geraetDa                Rosenweg Geraet installiert (geteiltes Telefon)?
  *  - updaterPruefen          "Nach Updates suchen": RosenwegUpdater.jetztPruefen (zeigt selbst
  *                            "Aktuell" / "Neue Fassung X - Installieren" / Fehler) -> true
@@ -148,6 +149,9 @@ class RosenwegBasisPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 ch.rosenweg4303.updater.RosenwegUpdater.jetztPruefen(aktivitaet?.activity ?: c)
                 result.success(true)
             }
+            // "Zurueck" auf der Startseite: in den Hintergrund statt finish() (Flutter beendet die
+            // Activity sonst, und je nach Telefon auch gleich den Prozess)
+            "inDenHintergrund" -> result.success(aktivitaet?.activity?.moveTaskToBack(true) ?: false)
             "geraetDa" -> result.success(
                 try {
                     c.packageManager.resolveContentProvider(ANLAGE_AUTHORITY, 0) != null

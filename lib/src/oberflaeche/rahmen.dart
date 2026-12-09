@@ -3,10 +3,12 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../aktualisierung.dart';
 import '../konfig.dart';
+import '../plattform.dart';
 import '../protokoll.dart';
 import '../sitzung.dart';
 import 'aktualisierung_leiste.dart';
@@ -89,7 +91,58 @@ class RosenwegRahmen extends StatelessWidget {
         builder: aktualisierung == null || !aktualisierung!.aktiv
             ? null
             : (context, kind) => AktualisierungsLeiste(aktualisierung: aktualisierung!, child: kind ?? const SizedBox()),
-        home: AnmeldeTor(sitzung: sitzung, inhalt: inhalt, ohneAnmeldung: ohneAnmeldung),
+        home: ZurueckAufDerStartseite(
+          sitzung: sitzung,
+          child: AnmeldeTor(sitzung: sitzung, inhalt: inhalt, ohneAnmeldung: ohneAnmeldung),
+        ),
+      );
+}
+
+/// "Zurueck" auf der Startseite (nichts mehr zu schliessen):
+///
+/// * Anmeldeschirm aus dem Teil ohne Anmeldung: zurueck in diesen Teil (wie
+///   der Pfeil oben links).
+/// * Android: die App in den Hintergrund ([RosenwegPlattform.inDenHintergrund],
+///   wie "Home"), statt sie zu beenden. Flutter ruft sonst `finish()` auf der
+///   Activity auf; je nach Telefon (Android bis 15, Hersteller) endet danach
+///   auch der Prozess, und beim naechsten Oeffnen startet die App kalt (Meldung
+///   Stefan 09.12.2026: "mit der Zuruecktaste wird man je nach Telefon
+///   abgemeldet"). Android 12+ macht das fuer Start-Activities selbst so, nur
+///   nicht fuer Flutter-Apps.
+/// * Sonst (Web, Desktop, iOS) wie bisher.
+///
+/// Geoeffnete Seiten, Dialoge und Formulare darueber schliessen sich wie
+/// gewohnt; dies greift nur auf der untersten Seite.
+class ZurueckAufDerStartseite extends StatelessWidget {
+  const ZurueckAufDerStartseite({super.key, required this.sitzung, required this.child, this.beenden});
+  final RosenwegSitzung sitzung;
+  final Widget child;
+
+  /// Wie die App beendet wird, wenn der Hintergrund nicht geht (Tests).
+  final Future<void> Function()? beenden;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: sitzung,
+        builder: (context, kind) {
+          final zurueckZumTeilOhneAnmeldung = sitzung.ohneAnmeldungNutzbar &&
+              sitzung.anmeldungGewuenscht &&
+              (sitzung.phase == Phase.abgemeldet || sitzung.phase == Phase.anmelden);
+          return PopScope<Object?>(
+            canPop: !zurueckZumTeilOhneAnmeldung && !(RosenwegPlattform.istAndroid && !kIsWeb),
+            onPopInvokedWithResult: (didPop, _) async {
+              if (didPop) return;
+              if (zurueckZumTeilOhneAnmeldung) {
+                sitzung.ohneAnmeldungWeiter();
+                return;
+              }
+              if (await RosenwegPlattform.inDenHintergrund()) return;
+              await (beenden ?? () => SystemNavigator.pop())();
+            },
+            child: kind!,
+          );
+        },
+        child: child,
       );
 }
 
