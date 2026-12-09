@@ -27,7 +27,11 @@ class Haupt extends StatelessWidget {
         // Logo in der Gruppenfarbe der Person, wechselt live (docs/gruppenfarbe.md)
         child: FarbLogo(sitzung: sitzung, klein: true),
       ),
-      aktionen: [_Menue(sitzung: sitzung)],
+      // Konto-Menue der Basis: Einstellungen, Über, Abmelden (Handy: AppBar,
+      // Desktop: Kopf). Eigene Einstellungen der App kommen unter den
+      // Rosenweg-Teil (docs/ueber-und-einstellungen.md der Basis).
+      sitzung: sitzung,
+      einstellungen: (_) => [EinstellungenVorlage(sitzung: sitzung)],
       ziele: [
         GeruestZiel(
           titel: 'Übersicht',
@@ -52,31 +56,57 @@ class Haupt extends StatelessWidget {
   }
 }
 
-/// Menue oben rechts: Anmeldung (echter Stand aus der Basis), Ueber, Abmelden.
-/// Auf geteilten Telefonen meldet Rosenweg Geraet ab, dann gibt es den Punkt nicht.
-class _Menue extends StatelessWidget {
-  const _Menue({required this.sitzung});
+/// Beispiel fuer eigene Einstellungen der App: ein Abschnitt mit Schalter
+/// und Auswahl, gemerkt im [AppSpeicher]. Gibt es keine, `einstellungen`
+/// im Geruest einfach weglassen – die Seite hat dann nur den Rosenweg-Teil.
+class EinstellungenVorlage extends StatefulWidget {
+  const EinstellungenVorlage({super.key, required this.sitzung});
   final RosenwegSitzung sitzung;
 
   @override
-  Widget build(BuildContext context) => PopupMenuButton<String>(
-        tooltip: 'Mehr',
-        onSelected: (w) async {
-          switch (w) {
-            case 'anmeldung':
-              await zeigeAnmeldung(context, sitzung);
-            case 'ueber':
-              await zeigeUeber(context, sitzung.app);
-            case 'abmelden':
-              if (await frage(context, 'Abmelden?', 'Danach musst du dich neu anmelden.', ja: 'Abmelden')) {
-                await sitzung.abmelden();
-              }
-          }
-        },
-        itemBuilder: (_) => [
-          PopupMenuItem(value: 'anmeldung', child: Text('Anmeldung: ${sitzung.name ?? 'angemeldet'}')),
-          PopupMenuItem(value: 'ueber', child: Text('Über ${sitzung.app.name}')),
-          if (!sitzung.geteiltesTelefon) const PopupMenuItem(value: 'abmelden', child: Text('Abmelden')),
+  State<EinstellungenVorlage> createState() => _EinstellungenVorlageState();
+}
+
+class _EinstellungenVorlageState extends State<EinstellungenVorlage> {
+  AppSpeicher? _speicher;
+  bool _kurz = false;
+  String _sortierung = 'neu';
+
+  @override
+  void initState() {
+    super.initState();
+    _laden();
+  }
+
+  Future<void> _laden() async {
+    final s = await AppSpeicher.app('einstellungen');
+    final kurz = await s.lesen('kurz');
+    final sortierung = await s.lesen('sortierung');
+    if (!mounted) return;
+    setState(() {
+      _speicher = s;
+      _kurz = kurz == true;
+      if (sortierung is String) _sortierung = sortierung;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => EinstellungsAbschnitt(
+        titel: 'Anzeige',
+        symbol: Icons.tune,
+        zeilen: [
+          EinstellungsSchalter(
+            titel: 'Kurze Einträge',
+            untertitel: 'Nur Titel und Datum zeigen.',
+            wert: _kurz,
+            onChanged: _speicher == null ? null : (v) => _speicher!.schreiben('kurz', v),
+          ),
+          EinstellungsAuswahl<String>(
+            titel: 'Sortierung',
+            wert: _sortierung,
+            optionen: const {'neu': 'Neueste zuerst', 'alt': 'Älteste zuerst', 'name': 'Nach Name'},
+            onChanged: _speicher == null ? null : (v) => _speicher!.schreiben('sortierung', v),
+          ),
         ],
       );
 }

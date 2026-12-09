@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import 'package:flutter/material.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 
 import '../fehler_fuer_person.dart';
 import '../konfig.dart';
@@ -218,34 +217,6 @@ Future<bool> frage(BuildContext context, String titel, String text, {String ja =
     ),
   );
   return r ?? false;
-}
-
-/// "Ueber": Name, Version, GPL, Quelltext, Lizenzen der Fremdpakete.
-Future<void> zeigeUeber(BuildContext context, RosenwegApp app) async {
-  String? version;
-  try {
-    final i = await PackageInfo.fromPlatform();
-    version = '${i.version} (${i.buildNumber})';
-  } catch (_) {}
-  if (!context.mounted) return;
-  showAboutDialog(
-    context: context,
-    applicationName: app.name,
-    applicationVersion: version,
-    applicationIcon: RosenwegLogo(app, groesse: 56),
-    applicationLegalese: 'Rosenweg 4303 · GNU General Public License, Version 3 oder später (GPL-3.0-or-later).',
-    children: [
-      const SizedBox(height: 16),
-      Text(app.beschreibung),
-      const SizedBox(height: 12),
-      const Text('Dieses Programm ist freie Software: Sie dürfen es weitergeben und verändern, '
-          'unter den Bedingungen der GPL, Version 3 oder später. Es kommt ohne jede Gewährleistung.'),
-      if (app.quelle != null) ...[
-        const SizedBox(height: 12),
-        SelectableText('Quelltext: ${app.quelle}'),
-      ],
-    ],
-  );
 }
 
 /// Farbiger Hinweis-Kasten (gut/warnung/fehler/info), wie die Meldungen im Portal.

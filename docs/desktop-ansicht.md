@@ -17,7 +17,7 @@ Die Beispiel-App zeigt alles auf der Seite „Desktop“ (`example/lib/desktop_b
 
 | Baustein | Web-Vorbild | Datei |
 |---|---|---|
-| `RosenwegKopf`, `KontoMenue`, `RosenwegGeruest(sitzung:, untertitel:, band:)` | Kopfzeile ohne `nav.js` | `kopf.dart`, `geruest.dart` |
+| `RosenwegKopf`, `KontoMenue` (Einstellungen, Über, Abmelden; docs/ueber-und-einstellungen.md), `RosenwegGeruest(sitzung:, untertitel:, band:, einstellungen:, menue:)` | Kopfzeile ohne `nav.js` | `kopf.dart`, `geruest.dart` |
 | `BestaetigungsBand` | „n Aktionen warten“ (`authentik-auth.js`) | `heikle_aktion.dart` |
 | `RosenwegTabelle`, `TabellenAktion` | `personen.html`, `isp-admin.html` | `tabelle_ansicht.dart` |
 | `StatusSchild`, `StatusArt` | `.marke m-gut/…` | `status_schild.dart` |

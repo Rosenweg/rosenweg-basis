@@ -9,6 +9,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../sitzung.dart';
+import 'einstellungen.dart' show EinstellungsBauer;
 import 'kopf.dart';
 
 /// Fensterklassen nach Material 3 (window size classes). Entscheidend ist die
@@ -134,6 +135,8 @@ class RosenwegGeruest extends StatefulWidget {
     this.sitzung,
     this.untertitel,
     this.band,
+    this.einstellungen,
+    this.menue = const [],
   });
 
   final Widget titel;
@@ -152,8 +155,16 @@ class RosenwegGeruest extends StatefulWidget {
   final int anfangsZiel;
 
   /// Am Desktop (ab 840 px) statt der AppBar der [RosenwegKopf]: Logo,
-  /// App-Name, Konto - ohne Querlinks. Handy unveraendert.
+  /// App-Name, Konto - ohne Querlinks. Auf dem Handy bleibt die AppBar und
+  /// bekommt rechts das [KontoMenue] (nur Symbol). Mit `sitzung` also kein
+  /// eigenes Menue mit „Über“/„Abmelden“ mehr in [aktionen].
   final RosenwegSitzung? sitzung;
+
+  /// Eigene Abschnitte der App fuer die Einstellungsseite ([KontoMenue]).
+  final EinstellungsBauer? einstellungen;
+
+  /// Eigene Punkte der App im [KontoMenue].
+  final List<KontoMenuePunkt> menue;
 
   /// Zweite Zeile unter dem Namen im [RosenwegKopf].
   final String? untertitel;
@@ -180,11 +191,23 @@ class _RosenwegGeruestState extends State<RosenwegGeruest> {
     if (b != null && klasse.istBreit) seite = RosenwegInhalt(maxBreite: b, child: seite);
 
     final PreferredSizeWidget appBar = widget.sitzung != null && klasse.istBreit
-        ? RosenwegKopf(sitzung: widget.sitzung!, titel: widget.titel, untertitel: widget.untertitel, aktionen: widget.aktionen ?? const [])
+        ? RosenwegKopf(
+            sitzung: widget.sitzung!,
+            titel: widget.titel,
+            untertitel: widget.untertitel,
+            aktionen: widget.aktionen ?? const [],
+            einstellungen: widget.einstellungen,
+            menue: widget.menue,
+          )
         : AppBar(
             leading: widget.logo == null ? null : Padding(padding: const EdgeInsets.all(8), child: widget.logo),
             title: widget.titel,
-            actions: widget.aktionen,
+            actions: widget.sitzung == null
+                ? widget.aktionen
+                : [
+                    ...?widget.aktionen,
+                    KontoMenue(sitzung: widget.sitzung!, einstellungen: widget.einstellungen, punkte: widget.menue, kompakt: true),
+                  ],
           );
     final band = widget.band;
     Widget mitBand(Widget w) => band == null ? w : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [band, Expanded(child: w)]);

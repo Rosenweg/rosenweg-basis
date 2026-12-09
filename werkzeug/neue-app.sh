@@ -112,6 +112,17 @@ for w in python3 rsvg-convert magick tar; do command -v "$w" >/dev/null || fehle
 if [ -z "$BASIS_REF" ]; then
   BASIS_REF="$(sed -n '/rosenweg-basis.git/,/ref:/s/^[[:space:]]*ref:[[:space:]]*\([^[:space:]]*\).*/\1/p' "$VORLAGE/pubspec.yaml")"
 fi
+# Die Vorlage nutzt das Konto-Menue mit Einstellungsseite (KontoMenue,
+# EinstellungsAbschnitt, docs/ueber-und-einstellungen.md): erst ab v0.13.0.
+# Steht vorlage/ noch auf einem aelteren Tag (Bot "Abhaengige anheben" lief
+# noch nicht), wuerde die neue App nicht bauen.
+MIN_BASIS=v0.13.0
+case "$BASIS_REF" in
+  v[0-9]*.[0-9]*.[0-9]*)
+    if [ -z "$BASIS_LOKAL" ] && [ "$(printf '%s\n%s\n' "${BASIS_REF#v}" "${MIN_BASIS#v}" | sort -V | head -n1)" != "${MIN_BASIS#v}" ]; then
+      fehler "rosenweg_basis $BASIS_REF ist aelter als $MIN_BASIS (Konto-Menue mit Einstellungen). --basis-ref $MIN_BASIS (oder neuer) angeben."
+    fi ;;
+esac
 
 echo "== $TITEL: $APP"
 echo "   Repo $REPO_NAME, Dart rosenweg_$(printf '%s' "$KURZ" | tr - _), Kennung ch.rosenweg4303.$KENNUNG, Zeichen $ZNAME ($GRUPPE${FARBEN:+; Farben $FARBEN})"

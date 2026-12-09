@@ -1,3 +1,23 @@
+## 0.13.0 – Über und Einstellungen gleich in allen Apps
+
+Siehe `docs/ueber-und-einstellungen.md` (Entscheid Stefan 09.12.2026). Bestehende Apps bauen unveraendert.
+
+- **`zeigeUeber`:** jetzt eine eigene Seite (`RosenwegUeberSeite`) statt des nackten Dialogs: Logo,
+  App-Name, Fassung, Beschreibung, Updates (`AktualisierungKarte`), Lizenz GPL, Quelltext, Lizenzen der
+  Pakete. Signatur unveraendert, neu optional `sitzung:` fuer das Logo in der Gruppenfarbe. Alle Apps
+  bekommen die Seite ohne Aenderung.
+- **Einstellungsseite** (`zeigeEinstellungen`, `RosenwegEinstellungenSeite`): oben der Rosenweg-Teil
+  (Anmeldung, Updates, „Am Computer“ mit `DesktopMeldungenSchalter` wo moeglich, Über), darunter die
+  Abschnitte der App. Bausteine `EinstellungsAbschnitt`, `EinstellungsSchalter`, `EinstellungsAuswahl`,
+  `EinstellungsLink`, `EinstellungsWert`, `EinstellungsUeberschrift`; Typ `EinstellungsBauer`.
+- **`KontoMenue`:** „Einstellungen“, eigene Punkte der App (`KontoMenuePunkt`), „Über“, „Abmelden“ neu mit
+  Rueckfrage (`abmeldenText:`); `kompakt:` fuer die Handy-AppBar.
+- **`RosenwegGeruest`**/**`RosenwegKopf`:** `einstellungen:` und `menue:` fuer das Konto-Menue. Mit
+  `sitzung:` steht das Konto-Menue auch auf dem Handy rechts in der AppBar (bisher nutzte keine App
+  `sitzung:` im Geruest; wer umstellt, entfernt sein eigenes Menue aus `aktionen`).
+- **Vorlage:** Konto-Menue der Basis mit Beispiel-Abschnitt `EinstellungenVorlage` statt eigenem Menue;
+  `werkzeug/neue-app.sh` bricht ab, wenn `--basis-ref` aelter als v0.13.0 ist.
+
 ## 0.12.3 – Anmeldung haelt ueber einen Neustart
 
 - **`KartenSitzung`:** Nur noch eine Erneuerung des Zugangs gleichzeitig. Beim Start holten

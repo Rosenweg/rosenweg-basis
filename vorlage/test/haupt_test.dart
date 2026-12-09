@@ -65,6 +65,20 @@ void main() {
     expect(find.text('Neue Glühbirne'), findsOneWidget);
   });
 
+  testWidgets('Konto-Menue: Einstellungen mit Rosenweg-Teil und Abschnitt der App', (t) async {
+    await zeigen(t, const Size(412, 860));
+    await t.tap(find.byTooltip('Konto'));
+    await t.pumpAndSettle();
+    expect(find.text('Über ${appAngaben.name}'), findsOneWidget);
+    await t.tap(find.text('Einstellungen'));
+    await t.pumpAndSettle();
+    expect(find.byType(RosenwegEinstellungenSeite), findsOneWidget);
+    expect(find.text('Anmeldung'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Sortierung'), 200,
+        scrollable: find.descendant(of: find.byType(RosenwegEinstellungenSeite), matching: find.byType(Scrollable)).first);
+    expect(find.text('Kurze Einträge'), findsOneWidget);
+  });
+
   testWidgets('Desktop (Station): Leiste links', (t) async {
     await zeigen(t, const Size(1280, 800));
     expect(find.byType(NavigationRail), findsOneWidget);
