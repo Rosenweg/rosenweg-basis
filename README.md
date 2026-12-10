@@ -10,6 +10,7 @@
 - [Eine App in wenigen Zeilen](#eine-app-in-wenigen-zeilen)
 - [Bedienung – gleich in allen Apps](#bedienung--gleich-in-allen-apps)
 - [Bausteine für Apps (Rechte, Listen, Formulare, Scannen, Karte lesen, Dateien, PDF, Diagramme, Echtzeit)](#bausteine-für-apps)
+- [Zustellweg: FCM oder eigene Verbindung (Android)](#zustellweg-fcm-oder-eigene-verbindung-android)
 - [Beispiel-App](#beispiel-app)
 - [Was jede App einrichten muss](#was-jede-app-einrichten-muss)
 - [Grenzen je Plattform](#grenzen-je-plattform)
@@ -107,6 +108,7 @@ Mehr: [docs/bedienung.md](docs/bedienung.md), [docs/ueber-und-einstellungen.md](
 | Kalender | `Wochenraster` (7 Tage × Stunden, Handy: ein Tag mit Tageswahl; Tippen in freie Stelle = Zeitpunkt), `RasterEintrag`, `RasterArt` (eigen/fremd/gesperrt), `WochenKopf` (KW, blättern, Heute), `montagVon`, `kalenderwoche`, `uhrText`, `tagLangText`; `Kalenderdatei` (.ics), `KalenderTermin` |
 | Erinnerungen | `Erinnerungen` (`abgleichen`, `alleEntfernen`), `Erinnerung`; darunter `Benachrichtigung` (`geplant` …) |
 | Protokoll | `Protokoll.schreiben` – `~/.local/state/<ordner>/app.log`, nie Tokens |
+| Zustellweg | `Zustellweg` (`einrichten`, `wunsch`, `krise`, `fcm`, `abmelden`, `pruefen`, `stand`), `ZustellStand`, `ZustellGrund`, `zustellGrundAutomatisch`, `zustellGrund` – FCM oder eigene Verbindung (Android, Kotlin `Zustellweg.kt`) |
 | Android | Plugin `ch.rosenweg4303.basis`: Anmeldung über commons-rosenweg (`AndroidKonto`: Anmeldeschirm mit Karte, Rosenweg-Konto oder QR-Code, Token aus Kotlin), DNS-Server, Rosenweg Gerät (`ContentResolver.call`), Karte lesen in der App (`NfcKarte`: Reader-Modus mit dem `Kartenleser` aus commons-rosenweg `anmeldeschirm`) |
 
 Mehr: [docs/entwickeln.md](docs/entwickeln.md).
@@ -390,6 +392,62 @@ mqtt.schliessen();                                                     // in dis
 - Gespeicherte Werte (retained) kommen gleich beim Abonnieren, auch für spätere Abos; sie zählen aber nicht als „live“, weil sie alt sein können. `EchtzeitAnzeige`: grün „live · Stand 14:32“, gelb „wartet auf neue Werte“ bzw. „veraltet“, grau „verbinde …“/„getrennt“ (antippen = nochmals), rot „kein Zugriff“.
 - Karten-, QR- und Handy-Sitzungen (`rw_app_…`) bekommen von der API keinen MQTT-Zugang; für öffentliche Daten den festen Lese-Benutzer nehmen.
 - Tests und Attrappe ohne Broker: `EchtzeitAttrappe({'thema': 'wert'})`, `senden(…)`, `standSetzen(…)`. Seiten sollten `EchtzeitQuelle` annehmen, nicht `RosenwegMqtt`.
+
+## Zustellweg: FCM oder eigene Verbindung (Android)
+
+Seit 0.14.0. Meldungen kommen normal über Google (FCM). Geht das nicht, braucht
+eine App ihre **eigene Verbindung** (z. B. MQTT zum Broker der Anlage in einem
+Vordergrund-Dienst). Die Basis **entscheidet und meldet**, die App baut die
+Verbindung. Entschieden wird in Kotlin (`android/.../Zustellweg.kt`), damit es
+auch bei geschlossener App geht. Dieselben Regeln gelten für die Kotlin-Apps
+(commons-rosenweg, Fossify-Forks) – wer dort baut, hält sich an diese Liste.
+
+**Regeln**
+
+1. Nichts, solange die App ihren Dienst nicht eingerichtet hat oder niemand angemeldet ist.
+2. Eigene Verbindung = **Krise** ODER **automatisch** ODER **Wunsch** (Einstellung der Person).
+   Angezeigter Grund in dieser Reihenfolge.
+3. **Automatisch**, erster Treffer gilt:
+   1. keine Google-Play-Dienste (`GoogleApiAvailability`, wenn die App Firebase mitbringt,
+      sonst Paket `com.google.android.gms` vorhanden und an) → `keine-play-dienste`
+   2. die App meldet FCM kaputt (Token nicht zu bekommen oder am Server nicht anzumelden;
+      `Zustellweg.fcm(false)`, gilt bis `fcm(true)`) → `fcm-fehlt`
+   3. aktives Netz hat `NET_CAPABILITY_INTERNET`, aber **nicht** `NET_CAPABILITY_VALIDATED`,
+      **und** der Broker (Standard `mqtt.rosenweg4303.ch:443`) nimmt in diesem Netz innert
+      3 s eine TCP-Verbindung an → `ohne-internet` (WLAN Rosenweg in der Krise)
+   4. sonst FCM.
+4. **Entprellen:** ein neues Ergebnis von 3. gilt erst, wenn es zweimal gesehen wurde, mindestens
+   **30 s** auseinander (zur eigenen Verbindung) bzw. **3 min** (zurück zu FCM). Wunsch, Krise
+   und Abmelden wirken sofort.
+5. **Wann geprüft wird:** beim Einrichten (jeder App-Start), Netz verfügbar
+   (`registerNetworkCallback` mit PendingIntent – kommt auch ohne laufenden Prozess), Wechsel von
+   INTERNET/VALIDATED am Standardnetz (nur solange ein Prozess der App läuft; andere Änderungen
+   wie Signalstärke zählen nicht), alle 15 min (ungenauer Wecker), nach jeder Meldung der App,
+   nach Neustart und Update. Sonst nie: kein Dauer-Abfragen.
+6. **Haken:** Soll die eigene Verbindung laufen und läuft der Dienst nicht, ruft die Basis
+   `startForegroundService` mit der angemeldeten Dienst-Klasse; im umgekehrten Fall `stopService`.
+   Verbietet Android den Start aus dem Hintergrund (ab 12, ausser die Akku-Optimierung ist für
+   die App aus), kommt eine Meldung „Eigene Verbindung nötig“; Tippen startet den Dienst.
+7. **Stand:** `eigen` (soll laufen), `grund`, `laeuft`, `playDienste`, `fcmOk`. In den
+   Einstellungen als „Zustellung: FCM“ bzw. „Zustellung: eigene Verbindung (offline)“.
+
+```dart
+// nach der Anmeldung (Android; anderswo tut es nichts)
+await Zustellweg.einrichten(dienst: 'ch.rosenweg4303.messenger.MessengerDienst');
+await Zustellweg.wunsch(einstellungOhneInternet);
+Zustellweg.krise(true);          // sys/crisis
+Zustellweg.fcm(tokenAngemeldet); // nach jedem Versuch, das FCM-Token anzumelden
+ValueListenableBuilder(valueListenable: Zustellweg.stand, builder: (_, s, _) => Text(s.text));
+await Zustellweg.abmelden();     // beim Abmelden
+```
+
+Die App braucht dafür im eigenen Manifest den Dienst mit Vordergrund-Typ (Android 14:
+`specialUse` mit `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`, Berechtigungen `FOREGROUND_SERVICE` und
+`FOREGROUND_SERVICE_SPECIAL_USE`). Der Dienst sollte beim Start und Ende
+`Zustellweg.dienstGeaendert()` rufen (aus seiner Engine) oder in Kotlin
+`ch.rosenweg4303.basis.Zustellweg.dienstGeaendert(context)`, damit die Einstellungen stimmen.
+Die Regeln als reine Funktionen: `zustellGrundAutomatisch`, `zustellGrund` (Tests:
+`test/zustellweg_test.dart`).
 
 ## Beispiel-App
 
