@@ -1,3 +1,8 @@
+## 0.14.1 – Abhaengigkeiten: cloud 0.15.1, updater 0.1.10 (Android)
+
+Fasst die Bot-PRs #85, #88 und #91 zusammen, die nach 0.14.0 nicht mehr sauber passten.
+Bestehende Apps bauen unveraendert.
+
 ## 0.14.0 – Zustellweg: FCM oder eigene Verbindung (Android)
 
 Wunsch Stefan 09.12.2026: "die Rosenweg Apps stellen auf MQTT", wenn FCM nicht geht. Bestehende Apps bauen
