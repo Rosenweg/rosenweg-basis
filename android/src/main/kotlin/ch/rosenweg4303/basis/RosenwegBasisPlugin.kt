@@ -66,6 +66,7 @@ class RosenwegBasisPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     private var karte: EventChannel? = null
     private var karteQuelle: NfcKarte? = null
     private var zustellweg: ZustellwegKanal? = null
+    private var push: PushKanal? = null
     private var kontext: Context? = null
     private val netz = Executors.newSingleThreadExecutor()
     private val haupt = Handler(Looper.getMainLooper())
@@ -101,6 +102,8 @@ class RosenwegBasisPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         kanal = MethodChannel(binding.binaryMessenger, KANAL).also { it.setMethodCallHandler(this) }
         // Zustellweg: FCM oder eigene Verbindung der App (Zustellweg.kt)
         zustellweg = ZustellwegKanal(binding.applicationContext, binding.binaryMessenger)
+        // RosenwegPush: FCM-Stand, eigene Verbindung (zustellung), Meldungen -> Abfrage (Push.kt)
+        push = PushKanal(binding.applicationContext, binding.binaryMessenger)
         // Geteilte Telefone: An-/Abmeldung am Telefon (eigener Kanal, GeraetPerson.kt)
         val quelle = GeraetPerson(binding.applicationContext)
         personQuelle = quelle
@@ -126,6 +129,8 @@ class RosenwegBasisPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         karteQuelle = null
         zustellweg?.abbauen()
         zustellweg = null
+        push?.abbauen()
+        push = null
         if (aktiv === this) aktiv = null
     }
 

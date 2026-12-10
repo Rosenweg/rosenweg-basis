@@ -175,6 +175,10 @@ class RosenwegSitzung extends ChangeNotifier {
     }
   }
 
+  /// Fester Transport (Vorfuehrung mit Attrappe, Tests): keine echte Anmeldung,
+  /// kein Push.
+  bool get festerTransport => _transport != null;
+
   /// Adresse der Haupt-API. Im Browser immer die der Seite selbst
   /// (rosenweg4303.ch, isp.rosenweg4303.ch): dieselbe Herkunft, kein CORS, das
   /// Cookie der Website-Sitzung gilt.
@@ -462,6 +466,12 @@ class RosenwegSitzung extends ChangeNotifier {
 
   Future<void> abmelden() async {
     if (geteiltesTelefon) return;
+    if (_transport != null) {
+      // Vorfuehrung/Tests: nie die echte Anmeldung des Geraets anfassen
+      await _vorAbmeldenAusfuehren();
+      _setzen(Phase.abgemeldet);
+      return;
+    }
     await _vorAbmeldenAusfuehren();
     anmeldungGewuenscht = false;
     final w = web;

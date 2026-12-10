@@ -9,6 +9,7 @@ import '../aktualisierung.dart';
 import '../konfig.dart';
 import '../plattform.dart';
 import '../protokoll.dart';
+import '../push.dart';
 import '../sitzung.dart';
 import 'aktualisierung_leiste.dart';
 import 'anmeldeschirm.dart';
@@ -16,6 +17,7 @@ import 'bausteine.dart';
 import 'darstellung.dart';
 import 'farben.dart';
 import 'rechte_bausteine.dart';
+import 'vorfuehrung.dart';
 
 /// Zeigt je nach Phase der Sitzung Warten, Anmeldeschirm, Fehler — oder,
 /// sobald angemeldet, den Inhalt der App ([inhalt]).
@@ -202,6 +204,13 @@ class ZurueckAufDerStartseite extends StatelessWidget {
 /// Daten wie die Solaranlage in Rosenweg Energie); ohne Angabe muss man sich
 /// zuerst anmelden.
 ///
+/// [push]: Meldungen ueber FCM, sonst eigene Verbindung ([RosenwegPush],
+/// docs/push.md); eine Zeile `push: RosenwegPush()`.
+///
+/// [vorfuehrung]: Vorfuehrdaten der App ([RosenwegVorfuehrung]): im Play-Build
+/// erscheint vor der Anmeldung „Vorführung ansehen“; mit
+/// `--dart-define=RW_ATTRAPPE=1` startet gleich die Vorfuehrung.
+///
 /// [darstellung], [huelle]: siehe [RosenwegRahmen]. [vorbereiten] laeuft vor
 /// dem ersten Bild (nach dem Fehlerfang, vor dem Start der Anmeldung), z. B.
 /// um gespeicherte Einstellungen zu laden: kein Aufblitzen des falschen
@@ -212,7 +221,9 @@ void rosenwegStarten(RosenwegApp app, Widget Function(RosenwegSitzung sitzung) i
     Widget Function(RosenwegSitzung sitzung)? ohneAnmeldung,
     ValueListenable<RosenwegDarstellung>? darstellung,
     Widget Function(RosenwegSitzung sitzung, BuildContext context, Widget kind)? huelle,
-    Future<void> Function(RosenwegSitzung sitzung)? vorbereiten}) {
+    Future<void> Function(RosenwegSitzung sitzung)? vorbereiten,
+    RosenwegPush? push,
+    RosenwegVorfuehrung? vorfuehrung}) {
   Protokoll.einrichten(app.ordner);
   RosenwegSitzung? s;
   runZonedGuarded(
@@ -228,8 +239,20 @@ void rosenwegStarten(RosenwegApp app, Widget Function(RosenwegSitzung sitzung) i
         s?.unerwartet(e);
         return true;
       };
-      s = sitzung ?? RosenwegSitzung(app);
-      s!.ohneAnmeldungNutzbar = ohneAnmeldung != null;
+      // RW_ATTRAPPE=1: gleich die Vorfuehrung (wie bisher der Build-Schalter der Apps)
+      final nurVorfuehrung = sitzung == null && vorfuehrung != null && rosenwegAttrappeSchalter;
+      s = sitzung ?? (nurVorfuehrung ? vorfuehrung.sitzung(app) : RosenwegSitzung(app));
+      // Play-Build: Startseite mit "Anmelden" und "Vorführung ansehen" (ohne Konto)
+      final ohne = ohneAnmeldung ??
+          (vorfuehrung != null && vorfuehrung.zeigen && !nurVorfuehrung
+              ? (RosenwegSitzung s) => RosenwegStartOhneAnmeldung(sitzung: s, vorfuehrung: vorfuehrung, inhalt: inhalt)
+              : null);
+      s!.ohneAnmeldungNutzbar = ohne != null;
+      // Push (FCM, sonst eigene Verbindung): nie mit Attrappe
+      if (push != null && !s!.festerTransport) {
+        RosenwegPush.vorbereiten();
+        push.anbinden(s!);
+      }
       // Letzte Gruppenfarbe vor dem ersten Bild: kein Aufblitzen der Standardfarbe
       await s!.farbe.erinnern();
       if (vorbereiten != null) await vorbereiten(s!);
@@ -240,7 +263,7 @@ void rosenwegStarten(RosenwegApp app, Widget Function(RosenwegSitzung sitzung) i
         sitzung: s!,
         inhalt: (_) => inhalt(s!),
         aktualisierung: a,
-        ohneAnmeldung: ohneAnmeldung == null ? null : (_) => ohneAnmeldung(s!),
+        ohneAnmeldung: ohne == null ? null : (_) => ohne(s!),
         darstellung: darstellung,
         huelle: huelle == null ? null : (context, kind) => huelle(s!, context, kind ?? const SizedBox()),
       ));

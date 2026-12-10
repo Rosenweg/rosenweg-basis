@@ -1,3 +1,29 @@
+## 0.17.0 – Push für jede App (FCM, sonst eigene Verbindung) und „Vorführung ansehen“
+
+Entscheid Stefan 10.12.2026: jede Rosenweg-Flutter-App bekommt FCM; ist FCM aus oder nicht verfügbar,
+wechselt sie von selbst auf eine eigene MQTT-Verbindung und zurück. Setzt auf 0.16.0 (#97) auf.
+Bestehende Apps bauen und verhalten sich unverändert, solange sie `push:`/`vorfuehrung:` nicht setzen
+(Android bringt aber den Dienst `ZustellungDienst` ins Manifest, siehe unten). Siehe `docs/push.md`,
+`docs/vorfuehrung.md`.
+
+- **`RosenwegPush`** (`rosenwegStarten(…, push: RosenwegPush())`): FCM-Token holen und bei
+  `POST /api/me/push-geraete` anmelden (beim Abmelden `DELETE`), neues Token nachmelden; Antwort wie im
+  Messenger/in der Uhr gedeutet (`fcmAusAntwort`, `fcmNichtEingerichtet` für `fcm_not_configured`).
+  Jede Meldung stösst die `HintergrundAbfrage` sofort an (Android: WorkManager `<kennung>.push`),
+  bei offener App zusätzlich `beiNachricht`. Katalog-Meldungen an den Rosenweg Updater (nicht im
+  Play-Build). Stand: `RosenwegPush.stand` (`PushStand`, `PushWeg`), `RosenwegPush.wunsch`.
+- **Android:** Modul `ch.rosenweg4303:zustellung:0.1.0` (commons-rosenweg, wie die Uhr) für den Rückfall:
+  `Push.kt` (Anbindung: Zugang über `POST /api/me/zustellung`, eigenes Handy mit commons-rosenweg,
+  geteiltes Telefon über Rosenweg Gerät; Meldungen → Abfrage), `PushStart` richtet beim Prozessstart
+  ein. Neue Abhängigkeiten `firebase_core` 5.2, `firebase_messaging` 17.1, `androidx.work`.
+  Ohne `google-services.json`, auf Web und Desktop: kein Absturz, nur eigene Verbindung bzw. Abfrage.
+- **`RosenwegVorfuehrung`** (`rosenwegStarten(…, vorfuehrung: RosenwegVorfuehrung(transport: Attrappe.new))`):
+  im Play-Build Startseite `RosenwegStartOhneAnmeldung` mit „Anmelden“ und „Vorführung ansehen“
+  (`RosenwegVorfuehrungSeite`, `VorfuehrungKnopf`), wie im Messenger; `RW_ATTRAPPE=1` startet gleich die
+  Vorführung (`rosenwegAttrappeSchalter`).
+- `RosenwegSitzung.festerTransport`; Abmelden einer Sitzung mit festem Transport (Vorführung, Tests)
+  fasst die echte Anmeldung des Geräts nicht mehr an.
+
 ## 0.16.0 – Darstellung: Thema, Sprache, Schriftgrösse, Hülle
 
 Entscheid Stefan 10.12.2026: gehoert in die Basis, damit der Messenger seine Kopie des Rahmens

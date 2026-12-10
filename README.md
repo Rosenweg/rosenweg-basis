@@ -11,6 +11,7 @@
 - [Bedienung – gleich in allen Apps](#bedienung--gleich-in-allen-apps)
 - [Bausteine für Apps (Rechte, Listen, Formulare, Scannen, Karte lesen, Dateien, PDF, Diagramme, Echtzeit)](#bausteine-für-apps)
 - [Zustellweg: FCM oder eigene Verbindung (Android)](#zustellweg-fcm-oder-eigene-verbindung-android)
+- [Push und Vorführung](#push-und-vorführung)
 - [Beispiel-App](#beispiel-app)
 - [Was jede App einrichten muss](#was-jede-app-einrichten-muss)
 - [Grenzen je Plattform](#grenzen-je-plattform)
@@ -109,6 +110,8 @@ Mehr: [docs/bedienung.md](docs/bedienung.md), [docs/ueber-und-einstellungen.md](
 | Erinnerungen | `Erinnerungen` (`abgleichen`, `alleEntfernen`), `Erinnerung`; darunter `Benachrichtigung` (`geplant` …) |
 | Protokoll | `Protokoll.schreiben` – `~/.local/state/<ordner>/app.log`, nie Tokens |
 | Zustellweg | `Zustellweg` (`einrichten`, `wunsch`, `krise`, `fcm`, `abmelden`, `pruefen`, `stand`), `ZustellStand`, `ZustellGrund`, `zustellGrundAutomatisch`, `zustellGrund` – FCM oder eigene Verbindung (Android, Kotlin `Zustellweg.kt`) |
+| Push | `RosenwegPush` (`rosenwegStarten(…, push: RosenwegPush())`), `PushStand`, `PushWeg`, `fcmAusAntwort`, `pushAktion` – FCM, sonst eigene Verbindung (commons-rosenweg `zustellung`), [docs/push.md](docs/push.md) |
+| Vorführung | `RosenwegVorfuehrung`, `RosenwegStartOhneAnmeldung`, `VorfuehrungKnopf`, `RosenwegVorfuehrungSeite`, `rosenwegAttrappeSchalter` – [docs/vorfuehrung.md](docs/vorfuehrung.md) |
 | Android | Plugin `ch.rosenweg4303.basis`: Anmeldung über commons-rosenweg (`AndroidKonto`: Anmeldeschirm mit Karte, Rosenweg-Konto oder QR-Code, Token aus Kotlin), DNS-Server, Rosenweg Gerät (`ContentResolver.call`), Karte lesen in der App (`NfcKarte`: Reader-Modus mit dem `Kartenleser` aus commons-rosenweg `anmeldeschirm`) |
 
 Mehr: [docs/entwickeln.md](docs/entwickeln.md).
@@ -449,6 +452,24 @@ Die App braucht dafür im eigenen Manifest den Dienst mit Vordergrund-Typ (Andro
 Die Regeln als reine Funktionen: `zustellGrundAutomatisch`, `zustellGrund` (Tests:
 `test/zustellweg_test.dart`).
 
+## Push und Vorführung
+
+Seit 0.17.0 (Entscheid Stefan 10.12.2026), je eine Zeile in `main.dart`:
+
+```dart
+rosenwegStarten(
+  appAngaben,
+  (sitzung) => Haupt(sitzung: sitzung),
+  push: RosenwegPush(),                                         // FCM, sonst eigene Verbindung
+  vorfuehrung: RosenwegVorfuehrung(transport: Attrappe.new),   // Play: „Vorführung ansehen“
+);
+```
+
+Push stösst bei jeder Meldung die `HintergrundAbfrage` sofort an; ohne FCM (keine Google-Dienste,
+keine `google-services.json`, Server ohne Schlüssel) hält Android eine eigene MQTT-Verbindung
+(commons-rosenweg `zustellung`). Einzelheiten, Firebase und was der Server noch braucht:
+[docs/push.md](docs/push.md). Vorführung: [docs/vorfuehrung.md](docs/vorfuehrung.md).
+
 ## Beispiel-App
 
 `example/` zeigt jeden Baustein so, wie eine echte App ihn benutzt – ohne Anmeldung und ohne Server (Vorführdaten in `example/lib/attrappe.dart`), auf allen fünf Plattformen:
@@ -688,6 +709,8 @@ Dasselbe läuft bei jedem Push und PR in `.github/workflows/pruefen.yml` auf ein
 | [docs/bedienung.md](docs/bedienung.md) | Bedienung, gleich in allen Apps |
 | [docs/anmeldeschirm.md](docs/anmeldeschirm.md) | Anmeldeschirm je Plattform (Karte, Konto, QR), Karten-Sitzung, was die Apps einrichten |
 | [docs/desktop-meldungen.md](docs/desktop-meldungen.md) | Meldungen am Computer bei geschlossener App: Autostart, Infobereich, Abfrage |
+| [docs/push.md](docs/push.md) | Push für jede App: FCM, sonst eigene MQTT-Verbindung; Firebase, Server-Haken |
+| [docs/vorfuehrung.md](docs/vorfuehrung.md) | „Vorführung ansehen“ vor der Anmeldung (Play), Attrappe zur Laufzeit |
 | [docs/darstellung.md](docs/darstellung.md) | Thema, Sprache, Schriftgrösse und Hülle (App-Sperre) je App, zur Laufzeit änderbar |
 | [docs/ueber-und-einstellungen.md](docs/ueber-und-einstellungen.md) | Konto-Menü, eine Einstellungsseite je App (Rosenweg-Teil oben), Über-Seite, Umzug der Apps |
 | [docs/desktop-ansicht.md](docs/desktop-ansicht.md) | Desktop-Ansicht wie die Webseiten: Kopf, Tabelle, Filterleiste, Reiter, Dialog, Kennzahlen, Master-Detail, StatusSchild, heikle Aktionen |
