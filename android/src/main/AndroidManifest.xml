@@ -34,6 +34,14 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <!-- RosenwegPush (PushStart.kt): bei jedem Prozessstart (auch Neustart, Wecker, Dienst
+             ohne Oberflaeche) die Zustellung von commons-rosenweg einrichten, falls die App Push
+             eingeschaltet hat. Tut sonst nichts. -->
+        <provider
+            android:name="ch.rosenweg4303.basis.PushStart"
+            android:authorities="${applicationId}.rosenweg.push"
+            android:exported="false"
+            android:initOrder="10" />
         <!-- flutter_local_notifications: geplante Benachrichtigungen (z. B. Erinnerung
              Waschkueche 15 Minuten vor dem Start). POST_NOTIFICATIONS bringt das Plugin mit. -->
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />

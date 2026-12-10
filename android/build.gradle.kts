@@ -104,6 +104,12 @@ dependencies {
     // Play-Build (rosenwegPlay, siehe unten): ohne Updater - Apps aus Google Play duerfen sich nicht
     // selbst installieren (REQUEST_INSTALL_PACKAGES). Das Plugin ruft ihn nur per Name auf.
     if (!rosenwegPlay) implementation("ch.rosenweg4303:updater:0.1.10")
+    // RosenwegPush (lib/src/push.dart, docs/push.md): kann FCM nicht zustellen, eigene MQTT-Verbindung
+    // zum Rosenweg-Broker - das getestete Modul der Kotlin-Apps (Uhr), Regeln wie Zustellweg.kt.
+    // Der Dienst laeuft nur, wenn die App RosenwegPush einschaltet (PushStart.kt).
+    implementation("ch.rosenweg4303:zustellung:0.1.0")
+    // Meldung -> HintergrundAbfrage der App sofort (WorkManager des Plugins workmanager, PushNachricht.kt)
+    implementation("androidx.work:work-runtime:2.11.2")
     // dateiOeffnen: FileProvider (Datei mit der passenden App oeffnen, z. B. .ics im Kalender)
     implementation("androidx.core:core:1.16.0")
 }
