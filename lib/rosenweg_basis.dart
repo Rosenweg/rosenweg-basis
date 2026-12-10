@@ -88,4 +88,5 @@ export 'src/speicher.dart';
 export 'src/station.dart';
 export 'src/tabelle.dart';
 export 'src/verwaltet.dart';
+export 'src/zustellweg.dart';
 export 'src/verweise.dart';

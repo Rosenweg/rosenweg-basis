@@ -25,6 +25,15 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application>
+        <!-- Zustellweg (Zustellweg.kt): Netz verfuegbar, 15-min-Wecker, Neustart/Update ->
+             pruefen, ob die App ihre eigene Verbindung braucht. Tut nichts, solange keine App
+             Zustellweg.einrichten aufgerufen hat. -->
+        <receiver android:exported="false" android:name="ch.rosenweg4303.basis.ZustellwegEmpfang">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <!-- flutter_local_notifications: geplante Benachrichtigungen (z. B. Erinnerung
              Waschkueche 15 Minuten vor dem Start). POST_NOTIFICATIONS bringt das Plugin mit. -->
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />

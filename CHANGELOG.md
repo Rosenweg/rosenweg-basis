@@ -1,3 +1,15 @@
+## 0.14.0 – Zustellweg: FCM oder eigene Verbindung (Android)
+
+Wunsch Stefan 09.12.2026: "die Rosenweg Apps stellen auf MQTT", wenn FCM nicht geht. Bestehende Apps bauen
+unveraendert; ohne `Zustellweg.einrichten` tut der neue Teil nichts.
+
+- **`Zustellweg`** (Dart) + `Zustellweg.kt`/`ZustellwegKanal.kt` (Kotlin): entscheidet, ob eine App ihre eigene
+  Verbindung braucht (keine Play-Dienste, FCM kaputt, Netz ohne bestaetigtes Internet mit erreichbarem Broker,
+  Krise, Wunsch), entprellt (30 s / 3 min) und startet/stoppt den Dienst der App. Regeln im README
+  "Zustellweg" - dieselben fuer die Kotlin-Apps.
+- Netz-Rueckruf als PendingIntent, ungenauer Wecker alle 15 min, `ZustellwegEmpfang` (Neustart, Update).
+- `ZustellStand.text` fuer die Einstellungen: "Zustellung: FCM" / "Zustellung: eigene Verbindung (offline)".
+
 ## 0.13.1 – Zurueck auf der Startseite: Hintergrund statt Beenden (Android)
 
 Meldung Stefan 09.12.2026: "mit der Zuruecktaste wird man je nach Telefon abgemeldet".
