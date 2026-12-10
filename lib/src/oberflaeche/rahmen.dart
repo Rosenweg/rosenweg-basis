@@ -4,7 +4,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../aktualisierung.dart';
 import '../konfig.dart';
@@ -14,6 +13,7 @@ import '../sitzung.dart';
 import 'aktualisierung_leiste.dart';
 import 'anmeldeschirm.dart';
 import 'bausteine.dart';
+import 'darstellung.dart';
 import 'farben.dart';
 import 'rechte_bausteine.dart';
 
@@ -53,14 +53,36 @@ class AnmeldeTor extends StatelessWidget {
 /// - wenn [aktualisierung] gesetzt ist - der Leiste "Neue Fassung verfügbar"
 /// ([AktualisierungsLeiste], nur Linux ausserhalb der Stationen, macOS,
 /// Windows; siehe [RosenwegAktualisierung]).
+///
+/// Optional: [darstellung] (Thema, Sprache, Schriftgrösse, zur Laufzeit
+/// aenderbar) und [huelle] (z. B. eine App-Sperre ueber allem). Ohne Angabe
+/// wie bisher.
 class RosenwegRahmen extends StatelessWidget {
-  const RosenwegRahmen({super.key, required this.sitzung, required this.inhalt, this.aktualisierung, this.ohneAnmeldung});
+  const RosenwegRahmen({
+    super.key,
+    required this.sitzung,
+    required this.inhalt,
+    this.aktualisierung,
+    this.ohneAnmeldung,
+    this.darstellung,
+    this.huelle,
+  });
   final RosenwegSitzung sitzung;
   final WidgetBuilder inhalt;
 
   /// Teil der App ohne Anmeldung ([AnmeldeTor.ohneAnmeldung]).
   final WidgetBuilder? ohneAnmeldung;
   final RosenwegAktualisierung? aktualisierung;
+
+  /// Thema, Sprache und Schriftgrösse; jede Aenderung wirkt sofort. Ohne
+  /// Angabe [RosenwegDarstellung.standard].
+  final ValueListenable<RosenwegDarstellung>? darstellung;
+
+  /// Legt sich um die ganze App, ueber alle Seiten und Dialoge (im
+  /// `builder` der MaterialApp, ausserhalb der Leiste "Neue Fassung"): z. B.
+  /// ein Sperrschirm. Hat Thema, Sprache und Schriftgrösse der App, aber
+  /// keinen Navigator (eigene Dialoge darin brauchen einen eigenen).
+  final TransitionBuilder? huelle;
 
   // Personenwechsel am geteilten Telefon: neuer Schluessel = neue App (auch
   // geoeffnete Seiten und ihr Zustand sind weg), die Daten kommen neu.
@@ -74,28 +96,47 @@ class RosenwegRahmen extends StatelessWidget {
   // blendet weich ueber (AnimatedTheme der MaterialApp), ohne Neuaufbau.
   Widget _app(int stand) => ValueListenableBuilder<RosenwegGruppe>(
         valueListenable: sitzung.farbe,
-        builder: (context, farbe, _) => _material(stand, farbe),
+        builder: (context, farbe, _) => darstellung == null
+            ? _material(stand, farbe, RosenwegDarstellung.standard)
+            : ValueListenableBuilder<RosenwegDarstellung>(
+                valueListenable: darstellung!,
+                builder: (context, d, _) => _material(stand, farbe, d),
+              ),
       );
 
-  Widget _material(int stand, RosenwegGruppe farbe) => MaterialApp(
-        key: ValueKey(stand),
-        title: sitzung.app.name,
-        debugShowCheckedModeBanner: false,
-        theme: rosenwegThema(Brightness.light, farbe),
-        darkTheme: rosenwegThema(Brightness.dark, farbe),
-        locale: const Locale('de', 'CH'),
-        supportedLocales: const [Locale('de', 'CH'), Locale('de')],
-        // Deutsche Texte auch in Flutters eigenen Dialogen (Lizenzen,
-        // Datumswahl, Kopieren/Einfuegen).
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        builder: aktualisierung == null || !aktualisierung!.aktiv
-            ? null
-            : (context, kind) => AktualisierungsLeiste(aktualisierung: aktualisierung!, child: kind ?? const SizedBox()),
-        home: ZurueckAufDerStartseite(
-          sitzung: sitzung,
-          child: AnmeldeTor(sitzung: sitzung, inhalt: inhalt, ohneAnmeldung: ohneAnmeldung),
-        ),
-      );
+  Widget _material(int stand, RosenwegGruppe farbe, RosenwegDarstellung d) {
+    final dunkel = rosenwegThema(Brightness.dark, farbe);
+    final leiste = aktualisierung != null && aktualisierung!.aktiv;
+    final ohneBuilder = !leiste && huelle == null && d.schriftFaktor == 1;
+    return MaterialApp(
+      key: ValueKey(stand),
+      title: sitzung.app.name,
+      debugShowCheckedModeBanner: false,
+      theme: rosenwegThema(Brightness.light, farbe),
+      darkTheme: d.schwarz ? rosenwegSchwarz(dunkel) : dunkel,
+      themeMode: d.themaModus,
+      locale: d.sprache,
+      supportedLocales: d.sprachen,
+      localeResolutionCallback: d.spracheWaehlen,
+      // Deutsche Texte auch in Flutters eigenen Dialogen (Lizenzen,
+      // Datumswahl, Kopieren/Einfuegen).
+      localizationsDelegates: d.uebersetzungen,
+      builder: ohneBuilder
+          ? null
+          : (context, kind) {
+              var k = kind ?? const SizedBox();
+              if (leiste) k = AktualisierungsLeiste(aktualisierung: aktualisierung!, child: k);
+              if (huelle != null) k = huelle!(context, k);
+              if (d.schriftFaktor == 1) return k;
+              final mq = MediaQuery.of(context);
+              return MediaQuery(data: mq.copyWith(textScaler: RosenwegSchriftFaktor(mq.textScaler, d.schriftFaktor)), child: k);
+            },
+      home: ZurueckAufDerStartseite(
+        sitzung: sitzung,
+        child: AnmeldeTor(sitzung: sitzung, inhalt: inhalt, ohneAnmeldung: ohneAnmeldung),
+      ),
+    );
+  }
 }
 
 /// "Zurueck" auf der Startseite (nichts mehr zu schliessen):
@@ -160,10 +201,18 @@ class ZurueckAufDerStartseite extends StatelessWidget {
 /// [ohneAnmeldung]: Teil der App, den man ohne Anmeldung sieht (z. B. offene
 /// Daten wie die Solaranlage in Rosenweg Energie); ohne Angabe muss man sich
 /// zuerst anmelden.
+///
+/// [darstellung], [huelle]: siehe [RosenwegRahmen]. [vorbereiten] laeuft vor
+/// dem ersten Bild (nach dem Fehlerfang, vor dem Start der Anmeldung), z. B.
+/// um gespeicherte Einstellungen zu laden: kein Aufblitzen des falschen
+/// Themas, eine App-Sperre liegt schon beim ersten Bild.
 void rosenwegStarten(RosenwegApp app, Widget Function(RosenwegSitzung sitzung) inhalt,
     {RosenwegSitzung? sitzung,
     RosenwegAktualisierung? aktualisierung,
-    Widget Function(RosenwegSitzung sitzung)? ohneAnmeldung}) {
+    Widget Function(RosenwegSitzung sitzung)? ohneAnmeldung,
+    ValueListenable<RosenwegDarstellung>? darstellung,
+    Widget Function(RosenwegSitzung sitzung, BuildContext context, Widget kind)? huelle,
+    Future<void> Function(RosenwegSitzung sitzung)? vorbereiten}) {
   Protokoll.einrichten(app.ordner);
   RosenwegSitzung? s;
   runZonedGuarded(
@@ -183,6 +232,7 @@ void rosenwegStarten(RosenwegApp app, Widget Function(RosenwegSitzung sitzung) i
       s!.ohneAnmeldungNutzbar = ohneAnmeldung != null;
       // Letzte Gruppenfarbe vor dem ersten Bild: kein Aufblitzen der Standardfarbe
       await s!.farbe.erinnern();
+      if (vorbereiten != null) await vorbereiten(s!);
       s!.starten();
       final a = aktualisierung ?? RosenwegAktualisierung(app);
       a.starten();
@@ -191,6 +241,8 @@ void rosenwegStarten(RosenwegApp app, Widget Function(RosenwegSitzung sitzung) i
         inhalt: (_) => inhalt(s!),
         aktualisierung: a,
         ohneAnmeldung: ohneAnmeldung == null ? null : (_) => ohneAnmeldung(s!),
+        darstellung: darstellung,
+        huelle: huelle == null ? null : (context, kind) => huelle(s!, context, kind ?? const SizedBox()),
       ));
     },
     (e, st) {

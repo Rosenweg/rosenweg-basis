@@ -50,6 +50,7 @@ export 'src/oberflaeche/aktualisierung_leiste.dart';
 export 'src/oberflaeche/anmeldeschirm.dart';
 export 'src/oberflaeche/antrag.dart';
 export 'src/oberflaeche/bausteine.dart';
+export 'src/oberflaeche/darstellung.dart';
 export 'src/oberflaeche/beim_oeffnen.dart';
 export 'src/oberflaeche/dateien_bausteine.dart';
 export 'src/oberflaeche/desktop_meldungen_schalter.dart';

@@ -94,7 +94,7 @@ Mehr: [docs/bedienung.md](docs/bedienung.md), [docs/ueber-und-einstellungen.md](
 | Haus | `HausErkennung().imHaus()` – TXT der lokalen TLD `location.`; nur Hinweis, nie Sicherheit |
 | Ablauf | `RosenwegSitzung` (`zugang` für eigene Dienste), `rosenwegStarten`, `RosenwegRahmen`, `AnmeldeTor` |
 | Updates | `RosenwegAktualisierung`, `AktualisierungsLeiste`, `RosenwegStation.erkannt` |
-| Aussehen | `rosenwegThema`, `RosenwegFarben` (Rot `#D32F2F`, Grundton `#8B1E3F`), deutsche Texte (de-CH) |
+| Aussehen | `rosenwegThema`, `RosenwegFarben` (Rot `#D32F2F`, Grundton `#8B1E3F`), deutsche Texte (de-CH); optional `RosenwegDarstellung` (Thema, schwarz, Sprache, Schriftfaktor, zur Laufzeit) und `huelle:` um die App ([docs/darstellung.md](docs/darstellung.md)) |
 | Gerüst | `RosenwegGeruest` (Handy: Navigation unten; ab 840 px Seitenleiste links, Inhalt mittig begrenzt), `RosenwegSpalten` (zwei Spalten am Desktop), `RosenwegInhalt` (max. Breite), `Fensterklasse` (kompakt/mittel/breit/sehrBreit) |
 | Bausteine | `AnmeldeSchirm`, `FehlerAnzeige`, `LadeAnzeige`, `Abschnitt`, `Hinweis`, `zeigeMeldung`, `frage`, `zeigeUeber`, `RosenwegLogo` |
 | Über und Einstellungen | `KontoMenue`/`KontoMenuePunkt`, `zeigeEinstellungen`, `RosenwegEinstellungenSeite`, `EinstellungsAbschnitt`, `EinstellungsSchalter`, `EinstellungsAuswahl`, `EinstellungsLink`, `EinstellungsWert`, `RosenwegUeberSeite` ([docs/ueber-und-einstellungen.md](docs/ueber-und-einstellungen.md)) |
@@ -688,6 +688,7 @@ Dasselbe läuft bei jedem Push und PR in `.github/workflows/pruefen.yml` auf ein
 | [docs/bedienung.md](docs/bedienung.md) | Bedienung, gleich in allen Apps |
 | [docs/anmeldeschirm.md](docs/anmeldeschirm.md) | Anmeldeschirm je Plattform (Karte, Konto, QR), Karten-Sitzung, was die Apps einrichten |
 | [docs/desktop-meldungen.md](docs/desktop-meldungen.md) | Meldungen am Computer bei geschlossener App: Autostart, Infobereich, Abfrage |
+| [docs/darstellung.md](docs/darstellung.md) | Thema, Sprache, Schriftgrösse und Hülle (App-Sperre) je App, zur Laufzeit änderbar |
 | [docs/ueber-und-einstellungen.md](docs/ueber-und-einstellungen.md) | Konto-Menü, eine Einstellungsseite je App (Rosenweg-Teil oben), Über-Seite, Umzug der Apps |
 | [docs/desktop-ansicht.md](docs/desktop-ansicht.md) | Desktop-Ansicht wie die Webseiten: Kopf, Tabelle, Filterleiste, Reiter, Dialog, Kennzahlen, Master-Detail, StatusSchild, heikle Aktionen |
 | [docs/desktop-bausteine.md](docs/desktop-bausteine.md) | CSV-Export, PDF/Druck, Mehrfachauswahl mit Suche, Antragsformular mit Statusliste |

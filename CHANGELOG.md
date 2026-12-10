@@ -1,3 +1,17 @@
+## 0.16.0 – Darstellung: Thema, Sprache, Schriftgrösse, Hülle
+
+Entscheid Stefan 10.12.2026: gehoert in die Basis, damit der Messenger seine Kopie des Rahmens
+(`lib/seiten/rahmen.dart`) loswird. Bestehende Apps bauen und verhalten sich unveraendert.
+Siehe `docs/darstellung.md`.
+
+- **`RosenwegDarstellung`**: `themaModus`, `schwarz` (dunkel auf Schwarz, `rosenwegSchwarz`), `sprache`
+  (null = wie das Geraet, `wieDasGeraet()`), `sprachen`, `uebersetzungen`, `spracheWaehlen`, `schriftFaktor`
+  (`RosenwegSchriftFaktor`, mal die Systemschrift); `mit(...)`, `standard` = wie bisher.
+- **`RosenwegRahmen`**: `darstellung:` (`ValueListenable<RosenwegDarstellung>`, wirkt sofort, Seiten und
+  Zustand bleiben) und `huelle:` (um die ganze App, ueber Seiten und Dialogen, z. B. App-Sperre).
+- **`rosenwegStarten`**: `darstellung:`, `huelle:` (mit Sitzung) und `vorbereiten:` (vor dem ersten Bild,
+  z. B. gespeicherte Darstellung laden).
+
 ## 0.15.0 – Play-Build ohne Rosenweg Updater (Android)
 
 Entscheid Stefan 10.12.2026: Play-Build ohne Updater (`REQUEST_INSTALL_PACKAGES`), das APK behaelt ihn.
