@@ -5,11 +5,27 @@
 #   * Ereignis aus einem Fork (pull_request mit fremdem Head-Repo): immer
 #     GitHub-gehostet. Fork-Code laeuft nie auf den eigenen Runnern.
 #   * Privates Repo: immer eigene Runner.
-#   * Oeffentliches Repo: eigene Runner, wenn einer frei ist (online, nicht
-#     busy) oder ein ausgeschalteter Runner da ist, den der Runner-Waechter
-#     (docs/runner-waechter.md in Rosenweg/Website) zuschalten kann. Sind alle
-#     belegt, GitHub-gehostet: beide arbeiten die Warteschlange gemeinsam ab.
-#     Ohne Zugang zur API (kein Secret, Fehler) ebenfalls GitHub-gehostet.
+#   * Oeffentliches Repo (Entscheid Stefan 10.12.2026: "alle beschaeftigt
+#     halten", eigene und GitHub-gehostete), je Art (Linux, Windows):
+#       1. ein eigener frei (online, nicht busy) -> eigene;
+#       2. kein eigener erreichbar -> GitHub. Linux: kein Runner mit Label
+#          rosenweg (ein ausgeschalteter zaehlt als erreichbar, der
+#          Runner-Waechter - docs/runner-waechter.md in Rosenweg/Website -
+#          schaltet ihn zu); Windows: win-runner nicht online (die VM wird
+#          nicht geschaltet);
+#       3. eigene belegt, GitHub hat Platz (org-weit weniger als
+#          RUNNER_GITHUB_MAX, Standard 20 = Gratis-Grenze, Jobs auf
+#          GitHub-Runnern laufend oder wartend; macOS zaehlt mit) -> GitHub;
+#       4. beide voll -> die kuerzere Warteschlange je Kapazitaet: wartende
+#          eigene / erreichbare eigene gegen wartende GitHub-Jobs /
+#          RUNNER_GITHUB_MAX; gleich -> eigene.
+#     Gezaehlt wird nur, wenn kein eigener frei ist, und nur in Repos mit Push
+#     in den letzten 24 Stunden plus dem eigenen (Naeherung, spart Aufrufe:
+#     ein Lauf ohne Push - Zeitplan, von Hand - in einem ruhigen Repo fehlt).
+#     Gleichzeitige Wahl-Jobs sehen denselben Stand und koennen gemeinsam
+#     ueber die Grenze gehen; den Rest gleicht der Runner-Waechter aus.
+#     Fehler (kein Secret, Runner-Liste oder Warteschlange nicht lesbar):
+#     GitHub-gehostet.
 #   * Variable RUNNER_WAHL=github (Repo oder Organisation): ein oeffentliches
 #     Repo nimmt immer GitHub-gehostete, z. B. wenn die eigenen Knoten ueberlastet sind.
 #   * macOS und iOS bleiben immer bei GitHub (dafuer ist dieser Workflow nicht
@@ -18,7 +34,8 @@
 # Der Job laeuft auf ubuntu-latest und dauert Sekunden. Die Runner-Liste liest
 # er mit der GitHub App "Rosenweg Pakete" (App ID 5960072, Org-Secrets
 # PAKETE_APP_ID/PAKETE_APP_KEY; Berechtigung Organisation > Self-hosted
-# runners: Read). Ein Fork-PR bekommt die Secrets nie - dort braucht es sie
+# runners: Read, fuer die Warteschlangen Repository > Actions: Read). Ein
+# Fork-PR bekommt die Secrets nie - dort braucht es sie
 # auch nicht.
 #
 # Aufruf (im Aufrufer: needs: wahl, dann
@@ -59,6 +76,7 @@ jobs:
       FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
       PRIVAT: ${{ github.event.repository.private }}
       RUNNER_WAHL: ${{ vars.RUNNER_WAHL }}
+      RUNNER_GITHUB_MAX: ${{ vars.RUNNER_GITHUB_MAX }}
     steps:
       - name: Zugang zur Runner-Liste
         id: zugang
@@ -95,18 +113,85 @@ jobs:
               return setze(LINUX_GH, WIN_GH, 'RUNNER_WAHL=github: GitHub-gehostet');
             if (!process.env.TOKEN)
               return setze(LINUX_GH, WIN_GH, 'kein Zugang zur Runner-Liste: GitHub-gehostet');
+            let runner;
             try {
-              const runner = await github.paginate('GET /orgs/{org}/actions/runners', { org: 'Rosenweg', per_page: 100 });
-              const mit = (label) => runner.filter(r => r.labels.some(l => l.name === label));
-              // Linux: frei = online und nicht busy; zuschaltbar = offline (der Waechter startet ihn)
-              const lin = mit('rosenweg').filter(r => r.labels.some(l => l.name === 'Linux'));
-              const linFrei = lin.some(r => r.status === 'online' && !r.busy);
-              const linZuschaltbar = lin.some(r => r.status !== 'online');
-              // Windows: eine VM, dauernd an; nur frei zaehlt
-              const winFrei = mit('rosenweg-windows').some(r => r.status === 'online' && !r.busy);
-              setze(linFrei || linZuschaltbar ? LINUX_EIGEN : LINUX_GH,
-                    winFrei ? WIN_EIGEN : WIN_GH,
-                    `Linux frei=${linFrei} zuschaltbar=${linZuschaltbar}, Windows frei=${winFrei}`);
+              runner = await github.paginate('GET /orgs/{org}/actions/runners', { org: 'Rosenweg', per_page: 100 });
             } catch (e) {
-              setze(LINUX_GH, WIN_GH, `Runner-Liste nicht lesbar (${e.status || e.message}): GitHub-gehostet`);
+              return setze(LINUX_GH, WIN_GH, `Runner-Liste nicht lesbar (${e.status || e.message}): GitHub-gehostet`);
+            }
+            const mit = (label) => runner.filter(r => r.labels.some(l => l.name === label));
+            const frei = (rs) => rs.some(r => r.status === 'online' && !r.busy);
+            // Linux: erreichbar = online oder offline (der Waechter schaltet ihn zu)
+            const lin = mit('rosenweg').filter(r => r.labels.some(l => l.name === 'Linux'));
+            const linOnline = lin.filter(r => r.status === 'online').length;
+            // Windows: eine VM, dauernd an, wird nicht geschaltet: erreichbar = online
+            const win = mit('rosenweg-windows').filter(r => r.status === 'online');
+            const ghMax = Number(process.env.RUNNER_GITHUB_MAX) > 0 ? Number(process.env.RUNNER_GITHUB_MAX) : 20;
+            const L = { name: 'Linux', erreichbar: lin.length, frei: frei(lin), text: `${lin.length} erreichbar (${linOnline} online)` };
+            const W = { name: 'Windows', erreichbar: win.length, frei: frei(win), text: `${win.length} online` };
+            // Warteschlangen nur zaehlen, wenn sie entscheiden (erreichbar, aber keiner frei)
+            let q = null;
+            if ([L, W].some(x => x.erreichbar > 0 && !x.frei)) {
+              try {
+                q = await zaehlen();
+              } catch (e) {
+                return setze(LINUX_GH, WIN_GH, `Warteschlange nicht lesbar (${e.status || e.message}): GitHub-gehostet`);
+              }
+            }
+            const wahl = (x, eigen, gh) => {
+              if (x.frei) return [eigen, `${x.name}: ${x.text}, einer frei -> eigene`];
+              if (x.erreichbar === 0) return [gh, `${x.name}: kein eigener erreichbar -> GitHub`];
+              const belegt = `${x.name}: ${x.text}, keiner frei, ${q[x.name]} wartend; GitHub ${q.ghBelegt}/${ghMax} belegt`;
+              if (q.ghBelegt < ghMax) return [gh, `${belegt}, hat Platz -> GitHub`];
+              const e = q[x.name] / x.erreichbar, g = q.ghWartend / ghMax;
+              return [e <= g ? eigen : gh,
+                      `${belegt} (${q.ghWartend} wartend); Warteschlange je Runner eigene ${e.toFixed(2)} ${e <= g ? '<=' : '>'} GitHub ${g.toFixed(2)} -> ${e <= g ? 'eigene' : 'GitHub'}`];
+            };
+            const [linux, gLinux] = wahl(L, LINUX_EIGEN, LINUX_GH);
+            const [windows, gWin] = wahl(W, WIN_EIGEN, WIN_GH);
+            const extra = q ? ` (gezaehlt in ${q.repos} Repos, ${q.laeufe} Laeufe, ${q.aufrufe} API-Aufrufe)` : '';
+            setze(linux, windows, `${gLinux}; ${gWin}${extra}`);
+
+            // Offene Jobs der Organisation, als Naeherung nur in Repos mit Push in den letzten 24 h
+            // plus dem eigenen: wartende fuer eigene Runner (Linux, Windows), auf GitHub-Runnern
+            // laufende/wartende (ghBelegt) und davon wartende (ghWartend). GitHub meldet einen Lauf
+            // als queued, solange darin ein Job wartet, auch wenn andere schon laufen: darum queued
+            // und in_progress. Der eigene Lauf zaehlt nicht (sonst zaehlte dieser Wahl-Job mit).
+            async function zaehlen() {
+              const z = { Linux: 0, Windows: 0, ghBelegt: 0, ghWartend: 0, repos: 0, laeufe: 0, aufrufe: 1 };
+              const seit = Date.now() - 24 * 3600 * 1000;
+              const { data: alle } = await github.request('GET /orgs/{org}/repos',
+                { org: 'Rosenweg', sort: 'pushed', direction: 'desc', per_page: 100 });
+              const repos = alle.filter(r => !r.archived && Date.parse(r.pushed_at) >= seit).map(r => r.name);
+              if (context.repo.owner === 'Rosenweg' && !repos.includes(context.repo.repo)) repos.push(context.repo.repo);
+              const gesehen = new Set([context.runId]);
+              for (const repo of repos) {
+                z.repos++;
+                const listen = await Promise.all(['queued', 'in_progress'].map(status => {
+                  z.aufrufe++;
+                  return github.request('GET /repos/{owner}/{repo}/actions/runs',
+                    { owner: 'Rosenweg', repo, status, per_page: 100 });
+                }));
+                const laeufe = listen.flatMap(x => x.data.workflow_runs).filter(l => !gesehen.has(l.id));
+                laeufe.forEach(l => gesehen.add(l.id));
+                z.laeufe += laeufe.length;
+                const jobs = await Promise.all(laeufe.map(l => {
+                  z.aufrufe++;
+                  return github.request('GET /repos/{owner}/{repo}/actions/runs/{run_id}/jobs',
+                    { owner: 'Rosenweg', repo, run_id: l.id, filter: 'latest', per_page: 100 });
+                }));
+                for (const j of jobs.flatMap(x => x.data.jobs)) {
+                  const lab = j.labels || [];
+                  if (j.status !== 'queued' && j.status !== 'in_progress') continue;
+                  if (lab.includes('self-hosted')) {
+                    if (j.status !== 'queued') continue;
+                    if (lab.includes('rosenweg-windows')) z.Windows++;
+                    else if (lab.includes('rosenweg')) z.Linux++;
+                  } else if (lab.length) {
+                    z.ghBelegt++;
+                    if (j.status === 'queued') z.ghWartend++;
+                  }
+                }
+              }
+              return z;
             }

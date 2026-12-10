@@ -65,8 +65,8 @@
 #
 # Runner: Job wahl (runner-wahl.yml) entscheidet fuer Linux, Android und
 # Windows zwischen eigenen Runnern und GitHub-gehosteten: privates Repo immer
-# eigene, oeffentliches eigene nur wenn einer frei oder zuschaltbar ist, Forks
-# nie. macOS und iOS laufen immer bei GitHub (macos-latest). Caches ueber actions/cache
+# eigene, oeffentliches haelt beide beschaeftigt (eigener frei -> eigene, sonst
+# GitHub mit Platz, sonst kuerzere Warteschlange), Forks nie. macOS und iOS laufen immer bei GitHub (macos-latest). Caches ueber actions/cache
 # (Schluessel = Version + Pruefsumme; ein PR kann den Cache von main nicht
 # ueberschreiben). Windows laeuft in oeffentlichen Repos immer (Minuten
 # gratis), in einem privaten App-Repo nur fuer ein Release, von Hand
@@ -467,8 +467,8 @@ jobs:
           cat "$GITHUB_OUTPUT"
 
   # Runner-Wahl: eigene oder GitHub-gehostete (Regeln im Kopf von
-  # runner-wahl.yml). Privat: immer eigene; oeffentlich: eigene, wenn einer frei
-  # ist oder zuschaltbar; Forks nie. macOS/iOS bleiben bei GitHub.
+  # runner-wahl.yml). Privat: immer eigene; oeffentlich: eigener frei -> eigene,
+  # sonst GitHub mit Platz, sonst kuerzere Warteschlange; Forks nie. macOS/iOS bleiben bei GitHub.
   wahl:
     # nur wenn ein Job auf den Runnern der Wahl laeuft (sonst bei reiner Doku nichts tun)
     needs: version
