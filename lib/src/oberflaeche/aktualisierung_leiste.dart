@@ -80,16 +80,21 @@ class AktualisierungsLeiste extends StatelessWidget {
 ///   auch das Recht "Unbekannte Apps installieren" und Play Protect).
 /// - Linux, macOS, Windows: [RosenwegAktualisierung.jetztPruefen], bei einer
 ///   neuen Fassung "Installieren".
+/// - Android im Play-Build ([rosenwegPlayBuild]): nur der Hinweis, dass Google Play
+///   aktualisiert (der Updater ist nicht in der App).
 /// - Stationen, verwaltete Installationen, iOS, Entwicklungsbau: nur der
 ///   Hinweis, wer aktualisiert (kein Knopf).
 class AktualisierungKarte extends StatefulWidget {
-  const AktualisierungKarte({super.key, this.aktualisierung, this.android});
+  const AktualisierungKarte({super.key, this.aktualisierung, this.android, this.play});
 
   /// Standard: [RosenwegAktualisierung.zuletzt] (von [rosenwegStarten]).
   final RosenwegAktualisierung? aktualisierung;
 
   /// Fuer Tests: Android-Weg erzwingen bzw. ausschalten (Standard: Plattform).
   final bool? android;
+
+  /// Fuer Tests: Play-Build erzwingen bzw. ausschalten (Standard: [rosenwegPlayBuild]).
+  final bool? play;
 
   @override
   State<AktualisierungKarte> createState() => _AktualisierungKarteState();
@@ -101,6 +106,7 @@ class _AktualisierungKarteState extends State<AktualisierungKarte> {
 
   RosenwegAktualisierung? get _a => widget.aktualisierung ?? RosenwegAktualisierung.zuletzt;
   bool get _android => widget.android ?? RosenwegPlattform.istAndroid;
+  bool get _play => _android && (widget.play ?? rosenwegPlayBuild);
 
   Future<void> _suchen() async {
     if (_android) {
@@ -127,7 +133,10 @@ class _AktualisierungKarteState extends State<AktualisierungKarte> {
     return Abschnitt(
       titel: 'Updates',
       symbol: Icons.system_update_alt,
-      kind: a == null && !_android
+      kind: _play
+          ? Text(RosenwegAktualisierung.playText,
+              key: const Key('aktualisierung-play'), style: Theme.of(context).textTheme.bodyMedium)
+          : a == null && !_android
           ? Text('Für diese App gibt es hier keine Updates über die App.',
               key: const Key('aktualisierung-aus'), style: Theme.of(context).textTheme.bodyMedium)
           : a == null

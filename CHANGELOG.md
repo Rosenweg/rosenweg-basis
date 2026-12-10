@@ -1,3 +1,14 @@
+## 0.15.0 – Play-Build ohne Rosenweg Updater (Android)
+
+Entscheid Stefan 10.12.2026: Play-Build ohne Updater (`REQUEST_INSTALL_PACKAGES`), das APK behaelt ihn.
+Bestehende Apps bauen unveraendert (APK wie bisher).
+
+- cloud 0.15.2. Gradle-Eigenschaft `rosenwegPlay`: schliesst `ch.rosenweg4303:updater` in der ganzen App aus; das Plugin
+  ruft den Updater nur noch per Name auf. Braucht cloud 0.15.2 (ruft ihn ebenfalls per Name auf).
+- `rosenwegPlayBuild` (`--dart-define=ROSENWEG_PLAY=true`): Karte "Updates" zeigt den Hinweis auf Google Play.
+- `app.yml`: Eingaben `play`, `play_spur`, `play_status`, Secret `PLAY_DIENSTKONTO_JSON`; beim Release AAB
+  bauen, pruefen und hochladen (Job `play`). README "Google Play".
+
 ## 0.14.1 – Abhaengigkeiten: cloud 0.15.1, updater 0.1.10 (Android)
 
 Fasst die Bot-PRs #85, #88 und #91 zusammen, die nach 0.14.0 nicht mehr sauber passten.

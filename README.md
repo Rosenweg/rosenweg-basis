@@ -531,6 +531,7 @@ Jede App mit `rosenwegStarten` aktualisiert sich selbst. Aus ist der Updater nur
 | Wo | Wer aktualisiert |
 |---|---|
 | Android | Rosenweg Updater aus commons-rosenweg (`ch.rosenweg4303:updater`, im Android-Teil der Basis): eine Rosenweg-App prüft täglich für alle, Android fragt pro Installation |
+| Android aus Google Play (Play-Build) | Google Play; der Updater ist **nicht in der App** (siehe „Google Play“ unten), in den Einstellungen steht nur der Hinweis |
 | geteiltes Telefon | Rosenweg Gerät (Katalog), der Updater ist dort aus |
 | Rosenweg-Station | os-stationen (`pakete/<app>/paket.conf`); der Updater ist aus, ohne Hinweis |
 | Windows-PC der Domäne (verwaltet) | GPO mit Installer `/VERYSILENT /ALLUSERS`; der Updater ist aus, ohne Hinweis (`RosenwegVerwaltet`) |
@@ -542,6 +543,28 @@ Quelle: `https://pbx.rosenweg4303.ch/api/apps/index.json`, Liste `karten`, Eintr
 Station heisst: `/etc/rosenweg-station/station-id` mit einer Station-ID **und** `/etc/rosenweg-station/station.json` – beides legt os-stationen an. „Linux“, „Debian“ oder ein installiertes .deb machen noch keine Station.
 
 Verwaltet (Windows) heisst: die App läuft aus `%ProgramFiles%`/`%WINDIR%` (Installation für alle mit `/ALLUSERS`) **oder** die GPO setzt `Verwaltet` = 1 (DWORD oder Text) unter `HKLM\Software\Policies\Rosenweg` bzw. `HKLM\Software\Rosenweg`. Grund: AppLocker auf den Domänen-PCs lässt normale Benutzer nur Programme aus `%PROGRAMFILES%` und `%WINDIR%` starten – eine Installation pro Person und der Installer, den der Updater aus dem Profil startet, werden dort geblockt. **Auf Domänen-PCs darum nur per GPO mit `/ALLUSERS` verteilen**, auch die Updates.
+
+### Google Play
+
+Apps aus Google Play dürfen sich nicht selbst installieren (`REQUEST_INSTALL_PACKAGES`). Darum gibt es
+neben dem APK (mit Updater, für /apps, Rosenweg Gerät und Stationen) einen **Play-Build ohne Updater**
+(Entscheid Stefan 10.12.2026):
+
+- Gradle-Eigenschaft `rosenwegPlay=true` (`ORG_GRADLE_PROJECT_rosenwegPlay`): `android/build.gradle.kts`
+  schliesst `ch.rosenweg4303:updater` in der ganzen App aus, auch aus `cloud` (ruft ihn ab 0.15.2 nur per
+  Name auf). Das Plugin ruft „Nach Updates suchen“ ebenfalls nur per Name auf.
+- `--dart-define=ROSENWEG_PLAY=true` (`rosenwegPlayBuild`): die Karte „Updates“ zeigt auf Android nur
+  „Diese App wird über Google Play aktualisiert.“
+- CI: `play: true` im Aufruf von `app.yml` baut beim Release zusätzlich `<app>-<version>-play.aab`
+  (geprüft: kein `REQUEST_INSTALL_PACKAGES`, keine Updater-Klasse), signiert mit dem Rosenweg-Schlüssel
+  als Upload-Schlüssel, und lädt es mit `PLAY_DIENSTKONTO_JSON` in die Spur `play_spur`
+  (Standard `internal`, Status `play_status`, Standard `draft`).
+
+Einmal je App: App in der Play-Konsole anlegen und das erste AAB von Hand hochladen (Artefakt
+`<app>-play` des Release-Laufs) – die Play-API legt keine Apps an. Bei „Play App Signing“ den
+**Rosenweg-Schlüssel als App-Signaturschlüssel** hochladen (nicht von Google erzeugen lassen), sonst
+tragen Play-Installationen eine andere Signatur als die APKs: kein Wechsel APK ↔ Play ohne
+Deinstallieren, und Signatur-Rechte wie `ch.rosenweg4303.permission.ANLAGE` greifen nicht.
 
 ## Logos
 

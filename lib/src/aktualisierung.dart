@@ -45,6 +45,11 @@ import 'verwaltet.dart';
 ///   duerfen nicht ausgefuehrt werden); die Person zieht die App in "Programme".
 /// - Linux: `pkexec apt-get install` (fragt nach dem Passwort); geht das
 ///   nicht, liegt das .deb in "Downloads" mit einer klaren Anleitung.
+/// Play-Build (`flutter build appbundle --dart-define=ROSENWEG_PLAY=true`, app.yml mit `play: true`):
+/// Google Play aktualisiert die App, der Rosenweg Updater ist nicht drin (android/build.gradle.kts,
+/// rosenwegPlay).
+const bool rosenwegPlayBuild = bool.fromEnvironment('ROSENWEG_PLAY');
+
 class RosenwegAktualisierung extends ChangeNotifier {
   RosenwegAktualisierung(
     this.app, {
@@ -203,10 +208,14 @@ class RosenwegAktualisierung extends ChangeNotifier {
     }
   }
 
+  /// Hinweis im Play-Build (kein Knopf).
+  static const playText = 'Diese App wird über Google Play aktualisiert.';
+
   /// Warum der Updater hier aus ist, als Satz fuer die Person (leer, wenn er laeuft).
   String get ausGrund {
     if (aktiv) return '';
     if (plattform == null) {
+      if (RosenwegPlattform.istAndroid && rosenwegPlayBuild) return playText;
       return RosenwegPlattform.istAndroid
           ? 'Auf Android hält der Rosenweg Updater die Apps aktuell.'
           : 'Auf diesem Gerät gibt es (noch) keine Updates über die App.';
