@@ -16,21 +16,15 @@
 #       3. eigene belegt, GitHub hat Platz (org-weit weniger als
 #          RUNNER_GITHUB_MAX, Standard 20 = Gratis-Grenze, Jobs auf
 #          GitHub-Runnern laufend oder wartend; macOS zaehlt mit) -> GitHub;
-#       4. beide voll -> wo der naechste Platz fuer diesen Job voraussichtlich
-#          zuerst frei wird (Entscheid Stefan 10.12.2026), gleich -> eigene.
-#          Schaetzung je Seite: jeder Platz wird frei nach Restlaufzeit seines
-#          Jobs (typische Dauer minus bisherige Laufzeit; ein ausgeschalteter
-#          eigener nach 2 Min, so lange braucht der Waechter), die vor diesem
-#          Job Wartenden belegen der Reihe nach die frueheren Plaetze, dieser
-#          Job bekommt den naechsten. Typische Dauer = Median der fertigen,
-#          erfolgreichen gleichnamigen Jobs in den gelesenen Laeufen (gleiche
-#          Seite, sonst beide), sonst grob nach Name: android/windows 15 Min,
-#          linux 10, web 6, sonst 8.
+#       4. beide voll -> eigene (Entscheid Stefan 10.12.2026). Wird danach
+#          eine Seite frei, verschiebt der Ausgleich (Runner-Waechter und
+#          Webhook workflow_job in der Rosenweg-API, Rosenweg/Website) den
+#          aeltesten wartenden Lauf der anderen Seite.
 #     Gezaehlt wird nur, wenn kein eigener frei ist, und nur in Repos mit Push
 #     in den letzten 24 Stunden plus dem eigenen (Naeherung, spart Aufrufe:
 #     ein Lauf ohne Push - Zeitplan, von Hand - in einem ruhigen Repo fehlt).
 #     Gleichzeitige Wahl-Jobs sehen denselben Stand und koennen gemeinsam
-#     ueber die Grenze gehen; den Rest gleicht der Runner-Waechter aus.
+#     ueber die Grenze gehen; den Rest gleicht der Ausgleich aus.
 #     Fehler (kein Secret, Runner-Liste oder Warteschlange nicht lesbar):
 #     GitHub-gehostet.
 #   * Variable RUNNER_WAHL=github (Repo oder Organisation): ein oeffentliches
@@ -133,7 +127,6 @@ jobs:
             const linOnline = lin.filter(r => r.status === 'online').length;
             // Windows: eine VM, dauernd an, wird nicht geschaltet: erreichbar = online
             const win = mit('rosenweg-windows').filter(r => r.status === 'online');
-            const ZUSCHALT_S = 120;
             const ghMax = Number(process.env.RUNNER_GITHUB_MAX) > 0 ? Number(process.env.RUNNER_GITHUB_MAX) : 20;
             const L = { name: 'Linux', erreichbar: lin.length, frei: frei(lin), text: `${lin.length} erreichbar (${linOnline} online)` };
             const W = { name: 'Windows', erreichbar: win.length, frei: frei(win), text: `${win.length} online` };
@@ -149,62 +142,28 @@ jobs:
             const wahl = (x, eigen, gh) => {
               if (x.frei) return [eigen, `${x.name}: ${x.text}, einer frei -> eigene`];
               if (x.erreichbar === 0) return [gh, `${x.name}: kein eigener erreichbar -> GitHub`];
-              const belegt = `${x.name}: ${x.text}, keiner frei, ${q[x.name].wartend.length} wartend; GitHub ${q.ghBelegt}/${ghMax} belegt`;
+              const belegt = `${x.name}: ${x.text}, keiner frei, ${q[x.name]} wartend; GitHub ${q.ghBelegt}/${ghMax} belegt`;
               if (q.ghBelegt < ghMax) return [gh, `${belegt}, hat Platz -> GitHub`];
-              // eigene: ein Platz je erreichbarem Runner; laufende Jobs, fehlende busy mit halber
-              // typischer Dauer, ausgeschaltete nach ZUSCHALT_S
-              const eigLauf = q[x.name].laufend.map(j => rest(j, x.name));
-              const online = x.name === 'Linux' ? linOnline : x.erreichbar;
-              while (eigLauf.length < online) eigLauf.push(typisch('', x.name) / 2);
-              while (eigLauf.length < x.erreichbar) eigLauf.push(ZUSCHALT_S);
-              const te = naechster(eigLauf.sort((a, b) => a - b).slice(0, x.erreichbar), q[x.name].wartend.map(j => typisch(j.name, x.name)));
-              const ghLauf = q.gh.laufend.map(j => rest(j, 'gh'));
-              while (ghLauf.length < ghMax) ghLauf.push(0);
-              const tg = naechster(ghLauf.slice(0, ghMax), q.gh.wartend.map(j => typisch(j.name, 'gh')));
-              const m = (t) => `${Math.round(t / 60)} Min`;
-              return [te <= tg ? eigen : gh,
-                      `${belegt} (${q.gh.wartend.length} wartend); naechster Platz eigene in ~${m(te)} ${te <= tg ? '<=' : '>'} GitHub in ~${m(tg)} -> ${te <= tg ? 'eigene' : 'GitHub'}`];
+              return [eigen, `${belegt} (${q.ghWartend} wartend), voll -> eigene`];
             };
-            // Sekunden bis ein Platz frei ist: Plaetze (Restzeiten), davor Wartende (Dauern) der Reihe nach
-            function naechster(plaetze, vorher) {
-              const p = plaetze.slice();
-              if (!p.length) return Infinity;
-              for (const d of vorher) { p.sort((a, b) => a - b); p[0] += d; }
-              return Math.min(...p);
-            }
-            function typisch(name, seite) {
-              const n = norm(name);
-              const med = (a) => { const b = a.slice().sort((u, v) => u - v); return b[Math.floor(b.length / 2)]; };
-              const d = q && (q.dauer[seite + '|' + n] || q.dauer['*|' + n]);
-              if (d && d.length) return med(d);
-              return /android|windows/i.test(n) ? 900 : /linux/i.test(n) ? 600 : /web/i.test(n) ? 360 : 480;
-            }
-            function rest(j, seite) {
-              const lief = j.started_at ? (Date.now() - Date.parse(j.started_at)) / 1000 : 0;
-              return Math.max(30, typisch(j.name, seite) - lief);
-            }
-            function norm(name) { return String(name || '').replace(/\(.*\)/g, '').trim(); }
             const [linux, gLinux] = wahl(L, LINUX_EIGEN, LINUX_GH);
             const [windows, gWin] = wahl(W, WIN_EIGEN, WIN_GH);
             const extra = q ? ` (gezaehlt in ${q.repos} Repos, ${q.laeufe} Laeufe, ${q.aufrufe} API-Aufrufe)` : '';
             setze(linux, windows, `${gLinux}; ${gWin}${extra}`);
 
             // Offene Jobs der Organisation, als Naeherung nur in Repos mit Push in den letzten 24 h
-            // plus dem eigenen: je Seite (Linux, Windows = eigene, gh = GitHub-Runner inkl. macOS)
-            // laufende und wartende Jobs, dazu Dauern fertiger Jobs in diesen Laeufen. GitHub meldet
-            // einen Lauf als queued, solange darin ein Job wartet, auch wenn andere schon laufen:
-            // darum queued und in_progress. Der eigene Lauf zaehlt nicht (sonst zaehlte dieser
-            // Wahl-Job mit).
+            // plus dem eigenen: wartende fuer eigene Runner (Linux, Windows), auf GitHub-Runnern
+            // laufende/wartende (ghBelegt) und davon wartende (ghWartend). GitHub meldet einen Lauf
+            // als queued, solange darin ein Job wartet, auch wenn andere schon laufen: darum queued
+            // und in_progress. Der eigene Lauf zaehlt nicht (sonst zaehlte dieser Wahl-Job mit).
             async function zaehlen() {
-              const neu = () => ({ laufend: [], wartend: [] });
-              const z = { Linux: neu(), Windows: neu(), gh: neu(), ghBelegt: 0, dauer: {}, repos: 0, laeufe: 0, aufrufe: 1 };
+              const z = { Linux: 0, Windows: 0, ghBelegt: 0, ghWartend: 0, repos: 0, laeufe: 0, aufrufe: 1 };
               const seit = Date.now() - 24 * 3600 * 1000;
               const { data: alle } = await github.request('GET /orgs/{org}/repos',
                 { org: 'Rosenweg', sort: 'pushed', direction: 'desc', per_page: 100 });
               const repos = alle.filter(r => !r.archived && Date.parse(r.pushed_at) >= seit).map(r => r.name);
               if (context.repo.owner === 'Rosenweg' && !repos.includes(context.repo.repo)) repos.push(context.repo.repo);
               const gesehen = new Set([context.runId]);
-              const dauer = (k, d) => (z.dauer[k] = z.dauer[k] || []).push(d);
               for (const repo of repos) {
                 z.repos++;
                 const listen = await Promise.all(['queued', 'in_progress'].map(status => {
@@ -222,24 +181,16 @@ jobs:
                 }));
                 for (const j of jobs.flatMap(x => x.data.jobs)) {
                   const lab = j.labels || [];
-                  const seite = lab.includes('self-hosted')
-                    ? (lab.includes('rosenweg-windows') ? 'Windows' : lab.includes('rosenweg') ? 'Linux' : null)
-                    : lab.length ? 'gh' : null;
-                  if (!seite) continue;
-                  if (j.status === 'completed') {
-                    if (j.conclusion === 'success' && j.started_at && j.completed_at) {
-                      const d = (Date.parse(j.completed_at) - Date.parse(j.started_at)) / 1000;
-                      if (d > 0) { dauer(seite + '|' + norm(j.name), d); dauer('*|' + norm(j.name), d); }
-                    }
-                    continue;
-                  }
                   if (j.status !== 'queued' && j.status !== 'in_progress') continue;
-                  z[seite][j.status === 'queued' ? 'wartend' : 'laufend'].push(j);
-                  if (seite === 'gh') z.ghBelegt++;
+                  if (lab.includes('self-hosted')) {
+                    if (j.status !== 'queued') continue;
+                    if (lab.includes('rosenweg-windows')) z.Windows++;
+                    else if (lab.includes('rosenweg')) z.Linux++;
+                  } else if (lab.length) {
+                    z.ghBelegt++;
+                    if (j.status === 'queued') z.ghWartend++;
+                  }
                 }
               }
-              // Wartende in Ankunftsreihenfolge
-              for (const k of ['Linux', 'Windows', 'gh'])
-                z[k].wartend.sort((a, b) => Date.parse(a.created_at || 0) - Date.parse(b.created_at || 0));
               return z;
             }
