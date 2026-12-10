@@ -150,10 +150,7 @@ class RosenwegBasisPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 ausstehend = null
                 result.success(u)
             }
-            "updaterPruefen" -> {
-                ch.rosenweg4303.updater.RosenwegUpdater.jetztPruefen(aktivitaet?.activity ?: c)
-                result.success(true)
-            }
+            "updaterPruefen" -> result.success(updaterPruefen(aktivitaet?.activity ?: c))
             // "Zurueck" auf der Startseite: in den Hintergrund statt finish() (Flutter beendet die
             // Activity sonst, und je nach Telefon auch gleich den Prozess)
             "inDenHintergrund" -> result.success(aktivitaet?.activity?.moveTaskToBack(true) ?: false)
@@ -309,5 +306,20 @@ class RosenwegBasisPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             val p = aktiv
             if (p == null) ausstehend = uri else p.melden(uri)
         }
+    }
+
+    /**
+     * Rosenweg Updater (commons-rosenweg) per Name: Play-Builds lassen das Modul weg
+     * (android/build.gradle.kts, rosenwegPlay). false, wenn er in dieser App fehlt.
+     */
+    private fun updaterPruefen(c: android.content.Context): Boolean = try {
+        Class.forName("ch.rosenweg4303.updater.RosenwegUpdater")
+            .getMethod("jetztPruefen", android.content.Context::class.java)
+            .invoke(null, c)
+        true
+    } catch (e: ReflectiveOperationException) {
+        false
+    } catch (e: LinkageError) {
+        false
     }
 }

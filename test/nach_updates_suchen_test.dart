@@ -124,4 +124,19 @@ void main() {
     expect(find.byKey(const Key('nach-updates-suchen')), findsNothing);
     expect(find.byKey(const Key('aktualisierung-aus')), findsOneWidget);
   });
+
+  testWidgets('Play-Build auf Android: kein Knopf, Hinweis auf Google Play', (t) async {
+    final a = _mit(MockClient((r) async => http.Response('', 500)), aktiv: false);
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: AktualisierungKarte(aktualisierung: a, android: true, play: true))));
+    expect(find.byKey(const Key('nach-updates-suchen')), findsNothing);
+    expect(find.byKey(const Key('aktualisierung-play')), findsOneWidget);
+    expect(find.text(RosenwegAktualisierung.playText), findsOneWidget);
+  });
+
+  testWidgets('Play-Schalter wirkt nur auf Android', (t) async {
+    final a = _mit(MockClient((r) async => http.Response('', 500)), aktiv: false);
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: AktualisierungKarte(aktualisierung: a, android: false, play: true))));
+    expect(find.byKey(const Key('aktualisierung-play')), findsNothing);
+    expect(find.byKey(const Key('aktualisierung-aus')), findsOneWidget);
+  });
 }

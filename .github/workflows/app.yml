@@ -39,6 +39,10 @@
 #             ANDROID_KEYSTORE_BASE64/-PASSWORD, ANDROID_KEY_ALIAS/-PASSWORD;
 #             nur bei Push auf main oder Tag v*, sonst Debug-Signatur und kein
 #             Release)
+#   play      nur mit play: true und beim Release: der Job android baut zusaetzlich ein AAB
+#             ohne Rosenweg Updater (Gradle rosenwegPlay, Dart ROSENWEG_PLAY), der Job play
+#             laedt es mit PLAY_DIENSTKONTO_JSON in die Spur play_spur (Status play_status).
+#             Fehlt das Secret, bleibt das AAB nur als Artefakt <app>-play.
 #   windows   Inno-Setup-Installer (windows/installer/<app>.iss) mit Rauchtest
 #   macos     App + DMG (macos/installer/bauen.sh), ad hoc oder Developer ID
 #   ios       Bau ohne Signatur (unsigniertes .ipa, nur als Nachweis)
@@ -82,6 +86,7 @@
 #   NOTAR_ISSUER                          optional: Developer ID + Notarisierung
 #   WINDOWS_ZERTIFIKAT_PFX, WINDOWS_ZERTIFIKAT_PASSWORT
 #                                         optional: Code-Signing (sonst SmartScreen)
+#   PLAY_DIENSTKONTO_JSON                 optional: Google-Play-Dienstkonto (nur mit play: true)
 #   PAKETE_APP_ID, PAKETE_APP_KEY         optional: GitHub App "Rosenweg Pakete"
 #                                         (nur os-stationen) fuer den Job stationen
 # rosenweg-basis ist oeffentlich: pub holt sie ohne Token.
@@ -172,6 +177,18 @@ on:
         description: Kurzname der Web-Version, Adresse /app/<web_name>/ (leer = app ohne "rosenweg-")
         type: string
         default: ""
+      play:
+        description: Beim Release zusaetzlich ein AAB fuer Google Play bauen (ohne Rosenweg Updater) und hochladen
+        type: boolean
+        default: false
+      play_spur:
+        description: Play-Spur fuer den Upload (internal, alpha, beta, production)
+        type: string
+        default: internal
+      play_status:
+        description: Status des Play-Releases (draft solange die App in Play nie veroeffentlicht wurde, sonst completed)
+        type: string
+        default: draft
       stationen_seite:
         description: Web-Seite (Kennung aus /api/stations/<id>/apps), die die App auf den Stationen ersetzt; gesetzt = nach dem Release PR in os-stationen (leer = keiner)
         type: string
@@ -190,6 +207,7 @@ on:
       WINDOWS_ZERTIFIKAT_PASSWORT: { required: false }
       PAKETE_APP_ID: { required: false }
       PAKETE_APP_KEY: { required: false }
+      PLAY_DIENSTKONTO_JSON: { required: false }
 
 # Nur zum Lesen; Jobs, die mehr brauchen (release, nachtrag), sagen es selbst.
 permissions:
@@ -841,6 +859,39 @@ jobs:
           cp "$apk" "ausgabe/$name"
           (cd ausgabe && sha256sum ./*.apk)
 
+      # Play-Build (play: true, nur beim Release): AAB ohne Rosenweg Updater - Apps aus Google Play
+      # duerfen sich nicht selbst installieren. rosenweg_basis android/build.gradle.kts schliesst das
+      # Modul ch.rosenweg4303:updater aus (rosenwegPlay), Dart blendet den Knopf aus (ROSENWEG_PLAY).
+      # Signiert mit dem Rosenweg-Schluessel (= Upload-Schluessel in Play).
+      - name: AAB fuer Google Play bauen und pruefen
+        if: inputs.play && needs.version.outputs.los == 'true'
+        env:
+          SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          GITHUB_TOKEN: ${{ github.token }}
+          ORG_GRADLE_PROJECT_rosenwegPlay: "true"
+          PAKET: ${{ inputs.paket }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          cd "$ORDNER"
+          [ -n "${SIGNING_STORE_FILE:-}" ] || { echo "::error::Play-Build braucht den Rosenweg-Signierschluessel"; exit 1; }
+          flutter build appbundle --release --dart-define=ROSENWEG_PLAY=true
+          aab=build/app/outputs/bundle/release/app-release.aab
+          # Kein Updater im AAB: weder das Recht noch die Klasse
+          bt=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+          manifest=$(unzip -p "$aab" base/manifest/AndroidManifest.xml | strings)
+          if printf '%s' "$manifest" | grep -q REQUEST_INSTALL_PACKAGES; then
+            echo "::error::REQUEST_INSTALL_PACKAGES im Play-Build"; exit 1
+          fi
+          if unzip -p "$aab" 'base/dex/*.dex' | grep -aq 'ch/rosenweg4303/updater/RosenwegUpdater'; then
+            echo "::error::Rosenweg Updater im Play-Build"; exit 1
+          fi
+          printf '%s' "$manifest" | grep -q "$PAKET" || { echo "::error::Paketname ist nicht $PAKET"; exit 1; }
+          cp "$aab" "ausgabe/$APP-$VERSION-play.aab"
+          (cd ausgabe && sha256sum ./*.aab)
+
       - name: Schluessel entfernen
         if: always() && needs.version.outputs.los == 'true'
         run: rm -f "$RUNNER_TEMP/rosenweg.jks"
@@ -852,6 +903,15 @@ jobs:
           path: ${{ inputs.ordner }}/ausgabe/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      # AAB fuer den Job play (und fuer den ersten Upload von Hand in der Play-Konsole)
+      - uses: actions/upload-artifact@v7
+        if: inputs.play && needs.version.outputs.los == 'true'
+        with:
+          name: ${{ inputs.app }}-play
+          path: ${{ inputs.ordner }}/ausgabe/*.aab
+          if-no-files-found: error
+          retention-days: 30
 
   windows:
     needs: [version, wahl]
@@ -1075,6 +1135,38 @@ jobs:
   # wenn alle Bau-Jobs gruen oder uebersprungen sind. Fehlgeschlagen oder abgebrochen zaehlt
   # nicht; "version" muss gelaufen sein. release/stationen/nachtrag gehoeren nicht dazu
   # (nur nach Merge auf main).
+  # Google Play (play: true): das AAB aus dem Job android in die Spur play_spur hochladen.
+  # Braucht das Dienstkonto PLAY_DIENSTKONTO_JSON (Org-Secret, in der Play-Konsole mit
+  # Release-Rechten fuer die App). Die App muss in Play schon bestehen: den ersten Upload
+  # macht man von Hand (Artefakt <app>-play). Ohne Secret: Hinweis, kein Fehler.
+  play:
+    needs: [version, android]
+    if: ${{ !cancelled() && inputs.play && needs.version.outputs.los == 'true' && needs.android.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ inputs.app }}-play
+          path: play
+      - name: Dienstkonto vorhanden?
+        id: konto
+        env:
+          PLAY_DIENSTKONTO_JSON: ${{ secrets.PLAY_DIENSTKONTO_JSON }}
+        run: |
+          if [ -n "${PLAY_DIENSTKONTO_JSON:-}" ]; then echo "da=true" >> "$GITHUB_OUTPUT"
+          else echo "::warning::Kein PLAY_DIENSTKONTO_JSON - AAB liegt nur als Artefakt ${APP}-play bereit."; echo "da=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        if: steps.konto.outputs.da == 'true'
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_DIENSTKONTO_JSON }}
+          packageName: ${{ inputs.paket }}
+          releaseFiles: play/*.aab
+          releaseName: ${{ needs.version.outputs.version }}
+          track: ${{ inputs.play_spur }}
+          status: ${{ inputs.play_status }}
+
   gate:
     needs: [version, wahl, linux, web, android, windows, macos, ios]
     if: always()

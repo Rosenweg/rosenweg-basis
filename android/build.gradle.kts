@@ -82,6 +82,16 @@ kotlin {
     }
 }
 
+// Play-Build: Gradle-Eigenschaft rosenwegPlay=true (app.yml Job android mit play: true setzt
+// ORG_GRADLE_PROJECT_rosenwegPlay). Dann fehlt das Modul ch.rosenweg4303:updater in der ganzen App,
+// auch das, was cloud mitbringt (cloud ruft ihn ab 0.15.2 nur per Name auf). APKs behalten ihn.
+val rosenwegPlay = findProperty("rosenwegPlay")?.toString() == "true"
+if (rosenwegPlay) {
+    rootProject.allprojects {
+        configurations.configureEach { exclude(group = "ch.rosenweg4303", module = "updater") }
+    }
+}
+
 dependencies {
     // Anmeldeschirm (Karte, Rosenweg-Konto oder QR-Code), Rosenweg-Anmeldung und Karten-Sitzung -
     // derselbe Code wie in den Kotlin-Apps und (Aussehen/Kartenleser) in Rosenweg Geraet.
@@ -91,7 +101,9 @@ dependencies {
     // ch.rosenweg4303.vm/.salz/.profil, ab 0.1.5 plant er erst nach WorkManager ein (vorher
     // "Start: IllegalStateException"), ab 0.1.6 "Nach Updates suchen" (jetztPruefen) und eigene
     // Meldungsnummer. Startet von selbst (ContentProvider UpdaterStart).
-    implementation("ch.rosenweg4303:updater:0.1.10")
+    // Play-Build (rosenwegPlay, siehe unten): ohne Updater - Apps aus Google Play duerfen sich nicht
+    // selbst installieren (REQUEST_INSTALL_PACKAGES). Das Plugin ruft ihn nur per Name auf.
+    if (!rosenwegPlay) implementation("ch.rosenweg4303:updater:0.1.10")
     // dateiOeffnen: FileProvider (Datei mit der passenden App oeffnen, z. B. .ics im Kalender)
     implementation("androidx.core:core:1.16.0")
 }
