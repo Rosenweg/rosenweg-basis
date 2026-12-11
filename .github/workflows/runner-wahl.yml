@@ -20,7 +20,9 @@
 #          eine Seite frei, verschiebt der Ausgleich (Runner-Waechter und
 #          Webhook workflow_job in der Rosenweg-API, Rosenweg/Website) den
 #          aeltesten wartenden Lauf der anderen Seite.
-#     Gezaehlt wird nur, wenn kein eigener frei ist, und nur in Repos mit Push
+#     Gezaehlt wird nur, wenn kein eigener frei ist: zuerst aus dem Stand der
+#     Rosenweg-API (Webhook workflow_job, RUNNER_STAND_URL, ein Abruf), ist er
+#     veraltet oder nicht erreichbar, selbst ueber die GitHub-API in Repos mit Push
 #     in den letzten 24 Stunden plus dem eigenen (Naeherung, spart Aufrufe:
 #     ein Lauf ohne Push - Zeitplan, von Hand - in einem ruhigen Repo fehlt).
 #     Gleichzeitige Wahl-Jobs sehen denselben Stand und koennen gemeinsam
@@ -78,6 +80,8 @@ jobs:
       PRIVAT: ${{ github.event.repository.private }}
       RUNNER_WAHL: ${{ vars.RUNNER_WAHL }}
       RUNNER_GITHUB_MAX: ${{ vars.RUNNER_GITHUB_MAX }}
+      # Stand aus dem Webhook workflow_job (Rosenweg/Website api/lib/actionslive.js); leer = immer selbst zaehlen
+      RUNNER_STAND_URL: ${{ vars.RUNNER_STAND_URL || 'https://www.rosenweg4303.ch/api/github/actions-stand' }}
     steps:
       - name: Zugang zur Runner-Liste
         id: zugang
@@ -134,7 +138,7 @@ jobs:
             let q = null;
             if ([L, W].some(x => x.erreichbar > 0 && !x.frei)) {
               try {
-                q = await zaehlen();
+                q = await standApi() || await zaehlen();
               } catch (e) {
                 return setze(LINUX_GH, WIN_GH, `Warteschlange nicht lesbar (${e.status || e.message}): GitHub-gehostet`);
               }
@@ -148,7 +152,7 @@ jobs:
             };
             const [linux, gLinux] = wahl(L, LINUX_EIGEN, LINUX_GH);
             const [windows, gWin] = wahl(W, WIN_EIGEN, WIN_GH);
-            const extra = q ? ` (gezaehlt in ${q.repos} Repos, ${q.laeufe} Laeufe, ${q.aufrufe} API-Aufrufe)` : '';
+            const extra = !q ? '' : q.quelle ? ` (${q.quelle})` : ` (gezaehlt in ${q.repos} Repos, ${q.laeufe} Laeufe, ${q.aufrufe} API-Aufrufe)`;
             setze(linux, windows, `${gLinux}; ${gWin}${extra}`);
 
             // Offene Jobs der Organisation, als Naeherung nur in Repos mit Push in den letzten 24 h
@@ -156,6 +160,25 @@ jobs:
             // laufende/wartende (ghBelegt) und davon wartende (ghWartend). GitHub meldet einen Lauf
             // als queued, solange darin ein Job wartet, auch wenn andere schon laufen: darum queued
             // und in_progress. Der eigene Lauf zaehlt nicht (sonst zaehlte dieser Wahl-Job mit).
+            // Stand der Rosenweg-API (Webhook, alle 10 Min vom Runner-Waechter abgeglichen): ein Abruf
+            // statt der Zaehlung ueber die Repos. null = nicht erreichbar oder veraltet -> selbst zaehlen.
+            async function standApi() {
+              if (!process.env.RUNNER_STAND_URL) return null;
+              try {
+                const r = await fetch(process.env.RUNNER_STAND_URL, { signal: AbortSignal.timeout(5000) });
+                if (!r.ok) { core.info(`Stand der API: HTTP ${r.status}, zaehle selbst`); return null; }
+                const d = await r.json();
+                if (!d.gueltig) { core.info('Stand der API veraltet, zaehle selbst'); return null; }
+                const n = (v) => Number(v) || 0;
+                return { Linux: n(d.eigen_linux?.wartend), Windows: n(d.eigen_windows?.wartend),
+                         ghBelegt: n(d.gh?.belegt), ghWartend: n(d.gh?.wartend),
+                         quelle: `Stand der API, Webhook vor ${d.ereignis_vor_s ?? '?'} s, Abgleich vor ${d.abgleich_vor_s ?? '?'} s` };
+              } catch (e) {
+                core.info(`Stand der API nicht erreichbar (${e.message}), zaehle selbst`);
+                return null;
+              }
+            }
+
             async function zaehlen() {
               const z = { Linux: 0, Windows: 0, ghBelegt: 0, ghWartend: 0, repos: 0, laeufe: 0, aufrufe: 1 };
               const seit = Date.now() - 24 * 3600 * 1000;
