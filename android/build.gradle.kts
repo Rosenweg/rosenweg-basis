@@ -96,7 +96,7 @@ dependencies {
     // Anmeldeschirm (Karte, Rosenweg-Konto oder QR-Code), Rosenweg-Anmeldung und Karten-Sitzung -
     // derselbe Code wie in den Kotlin-Apps und (Aussehen/Kartenleser) in Rosenweg Geraet.
     // Ab 0.12.0 "QR-Code scannen": bringt CAMERA (gefragt erst beim Tippen, Kamera nicht Pflicht).
-    implementation("ch.rosenweg4303:cloud:0.15.2")
+    implementation("ch.rosenweg4303:cloud:0.15.3")
     // Rosenweg Updater ausdruecklich (cloud bringt dieselbe Fassung mit): ab 0.1.4 kennt er
     // ch.rosenweg4303.vm/.salz/.profil, ab 0.1.5 plant er erst nach WorkManager ein (vorher
     // "Start: IllegalStateException"), ab 0.1.6 "Nach Updates suchen" (jetztPruefen) und eigene
