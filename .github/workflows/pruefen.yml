@@ -29,6 +29,13 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+      # tray_manager/window_manager (nativeapi) bauen ihren C++-Teil auch unter flutter test
+      - name: Systempakete (GTK, X11, Xi fuer nativeapi)
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+            pkg-config clang cmake ninja-build libgtk-3-dev libx11-dev libxi-dev >/dev/null
+
 
       - name: Flutter-Cache
         uses: actions/cache@v6
