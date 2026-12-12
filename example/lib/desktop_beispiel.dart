@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Desktop-Bausteine: Tabelle, Filterleiste, Reiter, Dialog, Kennzahlen,
 // Master-Detail. Fenster breiter als 840 px ansehen, dann schmal ziehen.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 class _Eintrag {

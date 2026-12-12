@@ -12,6 +12,7 @@ dependencies:
   rosenweg_basis:
     path: ../
   http: ^1.6.0
+  material_ui: ^1.13.0
 
 dev_dependencies:
   flutter_test:
