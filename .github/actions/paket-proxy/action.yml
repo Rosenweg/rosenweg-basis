@@ -18,7 +18,7 @@ inputs:
   proxy:
     description: Adresse des Paket-Proxys (ohne / am Ende)
     required: false
-    default: http://100.64.2.71
+    default: http://pakete.rosenweg4303.ch
 
 runs:
   using: composite
