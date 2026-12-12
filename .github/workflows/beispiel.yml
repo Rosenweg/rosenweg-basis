@@ -100,8 +100,8 @@ jobs:
       contents: read
       packages: read   # commons-rosenweg (ch.rosenweg4303:cloud, :updater) aus GitHub Packages
     env:
-      JDK_VERSION: "21.0.13.1+2"
-      JDK_SHA256: bb8a93f9ae6e7a693b2b721e85dbeff26ae1a77447985a8d7afcdd9c7cf6222e
+      JDK_VERSION: "25.0.5.1+2"
+      JDK_SHA256: 760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0
       ANDROID_CMDLINE_TOOLS: "13114758"
       ANDROID_CMDLINE_TOOLS_SHA256: 7ec965280a073311c339e571cd5de778b9975026cfcbe79f2b1cdcb1e15317ee
     steps:
@@ -127,7 +127,7 @@ jobs:
           fi
           J="$C/jdk-${JDK_VERSION//+/_}"
           if [ ! -x "$J/bin/java" ]; then
-            curl -fsSL -o "$C/jdk.tgz" "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-${JDK_VERSION//+/%2B}/OpenJDK21U-jdk_x64_linux_hotspot_${JDK_VERSION//+/_}.tar.gz"
+            curl -fsSL -o "$C/jdk.tgz" "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-${JDK_VERSION//+/%2B}/OpenJDK25U-jdk_x64_linux_hotspot_${JDK_VERSION//+/_}.tar.gz"
             echo "$JDK_SHA256  $C/jdk.tgz" | sha256sum -c -
             mkdir -p "$J" && tar -xzf "$C/jdk.tgz" -C "$J" --strip-components=1 && rm "$C/jdk.tgz"
           fi
@@ -251,8 +251,8 @@ jobs:
       contents: write   # Release anlegen
       packages: read    # commons-rosenweg aus GitHub Packages
     env:
-      JDK_VERSION: "21.0.13.1+2"
-      JDK_SHA256: bb8a93f9ae6e7a693b2b721e85dbeff26ae1a77447985a8d7afcdd9c7cf6222e
+      JDK_VERSION: "25.0.5.1+2"
+      JDK_SHA256: 760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0
       ANDROID_CMDLINE_TOOLS: "13114758"
       ANDROID_CMDLINE_TOOLS_SHA256: 7ec965280a073311c339e571cd5de778b9975026cfcbe79f2b1cdcb1e15317ee
       PAKET: ch.rosenweg4303.rosenweg_basis_beispiel
