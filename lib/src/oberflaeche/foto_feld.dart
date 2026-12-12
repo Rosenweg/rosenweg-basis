@@ -14,7 +14,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:desktop_drop/desktop_drop.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../netz/dateien.dart';
 import '../plattform.dart';

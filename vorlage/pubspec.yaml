@@ -14,6 +14,8 @@ dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.8
+  # Material liegt ab Flutter 3.47 im Paket material_ui
+  material_ui: ^1.13.0
   # Gemeinsame Basis der Rosenweg-Apps: Anmeldung (Karte, QR, Konto, still per
   # Kerberos), API, Gerüst (Handy/Desktop), Updater, Logo-Baukasten.
   # Oeffentliches Repo: pub holt es ohne Token; lokal mit ../rosenweg-basis

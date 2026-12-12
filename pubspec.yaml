@@ -1,6 +1,6 @@
 name: rosenweg_basis
 description: "Gemeinsame Basis der Rosenweg-Funktions-Apps: Anmeldung (Authentik rosenweg-apps), API-Client, Haus-Erkennung, Rechte, Listen, Formulare, Scanner, Dateien, PDF, Diagramme, Echtzeit (MQTT), Farben, Bausteine, Logo-Baukasten."
-version: 0.17.0
+version: 0.18.0
 publish_to: 'none'
 repository: https://github.com/Rosenweg/rosenweg-basis
 
@@ -13,28 +13,29 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  material_ui: ^1.13.0
   crypto: ^3.0.8
-  ffi: ^2.1.4
+  ffi: ^2.2.0
   flutter_secure_storage: ^11.2.0
-  http: ^1.6.0
+  http: ^1.7.0
   package_info_plus: ^10.2.2
   url_launcher: ^6.3.3
-  web: ^1.1.1
+  web: ^1.1.2
   pointycastle: ^4.0.0
   qr_flutter: ^4.1.0
-  mobile_scanner: ^7.5.0
+  mobile_scanner: ^7.5.1
   file_selector: ^1.1.0
   image_picker: ^1.2.4
   share_plus: ^13.3.1
-  pdfrx: ^3.0.0
+  pdfrx: ^3.7.0
   # PDF erzeugen und drucken (Listen/Tabellen; wie rosenweg-vollmachten)
   pdf: ^3.13.1
   printing: ^5.15.1
   desktop_drop: ^0.8.4
   zxing2: ^0.2.4
   image: ^4.13.1
-  http_parser: ^4.1.2
-  path_provider: ^2.1.5
+  http_parser: ^4.1.3
+  path_provider: ^2.1.6
   # 23.x braucht compileSdk 37 (fehlt in der CI und bei vielen Bau-Umgebungen)
   flutter_local_notifications: ">=22.3.3 <23.0.0"
   workmanager: ^0.10.10
@@ -44,9 +45,9 @@ dependencies:
   firebase_messaging: ^17.1.0
   timezone: ^0.11.2
   app_links: ^7.2.2
-  fl_chart: ^1.3.1
+  fl_chart: ^1.3.2
   mqtt_client: ^10.14.0
-  tray_manager: ^0.5.2
+  tray_manager: ^0.5.3
   window_manager: ^0.5.2
 
 dev_dependencies:

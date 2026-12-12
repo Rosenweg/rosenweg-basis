@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Wie eine App aussieht und spricht: Thema (hell, dunkel, wie das System,
 /// dunkel auf Schwarz), Sprache und Schriftgrösse. Die App gibt sie

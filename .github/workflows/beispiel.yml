@@ -38,8 +38,8 @@ permissions:
   contents: read
 
 env:
-  FLUTTER_VERSION: "3.47.5"
-  FLUTTER_SHA256: 2132e990f236f8d22e7c6314b29a191a95b10d7cbcfec9b4e2e303d996652cbb
+  FLUTTER_VERSION: "3.50.3"
+  FLUTTER_SHA256: 2e33e549e2dc61593bad95296ca55da2bae072c2d84e9c010d80a982037364ce
 
 jobs:
   linux:
@@ -198,6 +198,34 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
+
+      # windows-latest hat seit 12/2026 kein unzip mehr; subosito/flutter-action entpackt das
+      # Flutter-SDK damit ("unzip: command not found", Exit 127). Ersatz ueber 7-Zip (im Image),
+      # nur wenn unzip fehlt (win-runner hat es). Kann nur, was setup.sh braucht:
+      # unzip [-q] [-o] ARCHIV -d ZIEL
+      - name: unzip-Ersatz (windows-latest)
+        run: |
+          set -euo pipefail
+          if command -v unzip >/dev/null; then echo "unzip vorhanden"; exit 0; fi
+          d="$RUNNER_TEMP/unzip-ersatz"; mkdir -p "$d"
+          cat > "$d/unzip" <<'ERSATZ'
+          #!/bin/bash
+          set -euo pipefail
+          ziel=. archiv=
+          while [ $# -gt 0 ]; do
+            case "$1" in -q|-o|-qo|-oq) ;; -d) ziel=$2; shift ;; -*) echo "unzip-Ersatz: $1 unbekannt" >&2; exit 2 ;; *) archiv=$1 ;; esac
+            shift
+          done
+          [ -n "$archiv" ] || { echo "unzip-Ersatz: kein Archiv" >&2; exit 2; }
+          w() { cygpath -w "$1" 2>/dev/null || printf '%s' "$1"; }
+          z=$(command -v 7z || echo "/c/Program Files/7-Zip/7z.exe")
+          mkdir -p "$ziel"
+          exec "$z" x -y -bso0 -bsp0 "-o$(w "$ziel")" "$(w "$archiv")"
+          ERSATZ
+          chmod +x "$d/unzip"
+          echo "$d" >> "$GITHUB_PATH"
+          echo "unzip fehlt: Ersatz ueber 7-Zip ($(command -v 7z || echo 'C:/Program Files/7-Zip/7z.exe'))"
+
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}

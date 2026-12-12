@@ -6,7 +6,7 @@
 /// steht mit begrenzter Breite in der Mitte, statt ueber 1920 px gestreckt.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../sitzung.dart';
 import 'einstellungen.dart' show EinstellungsBauer;

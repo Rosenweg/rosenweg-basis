@@ -1,3 +1,21 @@
+## 0.18.0 – Material aus `package:material_ui` statt `package:flutter/material.dart`
+
+Flutter hat Material ab 3.47 in das Paket `material_ui` ausgelagert; `package:flutter/material.dart`
+ist veraltet (deprecated). rosenweg_basis importiert jetzt überall `package:material_ui/material_ui.dart`
+(lib, test, example). Setzt Flutter >= 3.47 voraus (material_ui 1.13 verlangt das).
+
+- **Neue Abhängigkeit `material_ui: ^1.13.0`.**
+- `RosenwegDarstellung.uebersetzungen` nimmt `GlobalMaterialLocalizations.delegates` jetzt aus
+  `material_ui` (enthält weiterhin Cupertino- und Widgets-Übersetzungen).
+- **Apps müssen beim Wechsel auf 0.18.0 ebenfalls auf `material_ui` umstellen**: `material_ui: ^1.13.0`
+  ins pubspec, `package:flutter/material.dart` → `package:material_ui/material_ui.dart`, und
+  `GlobalMaterialLocalizations` aus `material_ui` statt aus `flutter_localizations` (sonst
+  zweideutiger Import bzw. zwei verschiedene `ThemeData`/`MaterialApp`-Typen).
+- Abhängigkeiten auf neueste passende Fassungen angehoben (u. a. pdfrx 3.7, http 1.7, ffi 2.2).
+  Nicht angehoben: `flutter_local_notifications` (bleibt < 23, compileSdk 37), `tray_manager` 0.9 und
+  `window_manager` 0.7 (neue API auf nativeapi-Basis, eigener Umbau), `desktop_drop` 0.9
+  (verlangt cross_file 0.4, unverträglich mit share_plus 13).
+
 ## 0.17.0 – Push für jede App (FCM, sonst eigene Verbindung) und „Vorführung ansehen“
 
 Entscheid Stefan 10.12.2026: jede Rosenweg-Flutter-App bekommt FCM; ist FCM aus oder nicht verfügbar,
