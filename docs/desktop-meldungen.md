@@ -59,7 +59,7 @@ Beide Plugins sind MIT-lizenziert, also mit GPL-3.0 verträglich.
   darum eigener Code (50 Zeilen, getestet).
 - `system_tray` ist nicht verwendbar: letzte Fassung April 2023, verlangt Dart < 3.
 - `tray_manager` und `window_manager` **0.7 und neuer** bauen auf nativeapi und
-  brauchen Flutter 3.50/Dart 3.14 (die CI baut mit 3.47.5), und `nativeapi` lässt
+  brauchen Flutter 3.50/Dart 3.14 (die CI baut seit 0.18.0 mit 3.50.3), und `nativeapi` lässt
   sich mit dem hiesigen SDK nicht einmal übersetzen (`Isolate.create`). Die
   klassischen Fassungen 0.5.x laufen mit allem ab Flutter 3.3.
   Ein Wechsel auf die nativeapi-Fassungen ist später möglich, `desktop_tray_io.dart`
