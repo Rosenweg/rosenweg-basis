@@ -38,18 +38,19 @@ const DesktopMeldungenSchalter()      // zeigt sich nur, wo es geht
 
 `meineAbfrage` ist die `Abfrage`, die die App schon für `HintergrundAbfrage.ausfuehren`
 hat. Die App braucht dazu keine weitere Logik. Die Bilder `assets/logo/<ordner>-klein.png`
-(Baukasten) dienen als Symbol; fehlt es, nimmt das Plugin sein eigenes.
+(Baukasten) dienen als Symbol; fehlt es, setzt die App kein eigenes Bild (wie es dann aussieht,
+entscheidet nativeapi bzw. das System).
 
 ## Wie es gebaut ist
 
 | Teil | Wie |
 |---|---|
-| Symbol, Menü | [`tray_manager`](https://pub.dev/packages/tray_manager) 0.5.x (MIT) |
-| Fenster verstecken, Schliessen abfangen | [`window_manager`](https://pub.dev/packages/window_manager) 0.5.x (MIT) |
+| Symbol, Menü | [`tray_manager`](https://pub.dev/packages/tray_manager) 0.9.x (MIT), native API (`TrayIcon`, `Menu`, `MenuItem`) |
+| Fenster verstecken, Schliessen abfangen | [`window_manager`](https://pub.dev/packages/window_manager) 0.7.x (MIT), native API (`WindowManager.instance.getCurrent()`, `WindowCloseRequestedEvent`) |
 | Start beim Anmelden | **ohne Plugin** (`Autostart`): Linux `~/.config/autostart/<kennung>.desktop`, Windows `HKCU\…\Run` über `reg.exe`; Argument `--hintergrund` |
 | Abfrage | `HintergrundAbfrage.einmal`, Zeitgeber alle 15 Minuten, nur bei verstecktem Fenster |
 
-Beide Plugins sind MIT-lizenziert, also mit GPL-3.0 verträglich.
+Beide Plugins (und nativeapi darunter) sind MIT-lizenziert, also mit GPL-3.0 verträglich.
 
 ### Warum diese Pakete und diese Versionen
 
@@ -58,29 +59,29 @@ Beide Plugins sind MIT-lizenziert, also mit GPL-3.0 verträglich.
   stehen im Konflikt mit `package_info_plus` der Basis (`win32`). Der Autostart ist
   darum eigener Code (50 Zeilen, getestet).
 - `system_tray` ist nicht verwendbar: letzte Fassung April 2023, verlangt Dart < 3.
-- `tray_manager` und `window_manager` **0.7 und neuer** bauen auf nativeapi und
-  brauchen Flutter 3.50/Dart 3.14 (die CI baut seit 0.18.0 mit 3.50.3), und `nativeapi` lässt
-  sich mit dem hiesigen SDK nicht einmal übersetzen (`Isolate.create`). Die
-  klassischen Fassungen 0.5.x laufen mit allem ab Flutter 3.3.
-  Ein Wechsel auf die nativeapi-Fassungen ist später möglich, `desktop_tray_io.dart`
-  ist die einzige Stelle, die davon weiss (`TrayDienst`).
+- `tray_manager` 0.9 und `window_manager` 0.7 bauen auf [nativeapi](https://pub.dev/packages/nativeapi)
+  und brauchen Flutter 3.50/Dart 3.14. Ihre alte 0.5-Schnittstelle (`trayManager`, `windowManager`,
+  `TrayListener`, `WindowListener`) liegt nur noch als veraltete Brücke in `legacy.dart`; die Basis
+  nutzt sie **nicht**, sondern die native API. `desktop_tray_io.dart` ist die einzige Stelle, die
+  davon weiss (`TrayDienst`).
 
 ### Was sich dadurch ändert
 
-- **Linux:** `libayatana-appindicator3-dev` zum Bauen (`app.yml` und `beispiel.yml` der Basis
-  installieren es), `libayatana-appindicator3-1` zur Laufzeit (das .deb ergänzt es aus den
-  Bibliotheken von selbst, `dpkg-shlibdeps`). Unter **GNOME** erscheint das Symbol erst
+- **Linux:** Das Symbol ist ein StatusNotifierItem (nativeapi, ohne AppIndicator-Bibliothek).
+  Zum Bauen braucht es GTK 3, X11 und Xi (`libgtk-3-dev`, `libxi-dev`; `app.yml` und
+  `beispiel.yml` installieren sie). Unter **GNOME** erscheint das Symbol erst
   mit der Erweiterung „AppIndicator“ (Ubuntu hat sie an, Debian-GNOME nicht). Ohne sichtbares
   Symbol würde man die App nicht mehr finden: Klappt das Einrichten des Symbols
   nicht, versteckt die App das Fenster nie.
-- **Linux, -Werror:** `tray_manager` ruft die veraltete `app_indicator_new` auf, Flutter baut Plugins
-  mit `-Werror`. Darum steht in `APPLY_STANDARD_SETTINGS` der `linux/CMakeLists.txt`
-  `target_compile_options(${TARGET} PRIVATE -Wno-error=deprecated-declarations)` (in `vorlage/linux` und
-  der Beispiel-App schon drin). Bestehende Apps müssen nichts tun: `app.yml` ergänzt die Zeile beim
-  Bauen, falls sie fehlt. Lokal baut eine App ohne die Zeile nicht – dann dieselbe Zeile eintragen.
+- **Linux, -Werror:** Die Zeile `target_compile_options(${TARGET} PRIVATE -Wno-error=deprecated-declarations)`
+  in `linux/CMakeLists.txt` (und ihre Ergänzung durch `app.yml`) stammt aus der Zeit von
+  `tray_manager` 0.5 (`app_indicator_new`). Sie schadet nicht und bleibt, bis ein Linux-Build
+  ohne sie bestätigt ist.
+- Das Menü öffnet sich mit Rechtsklick (`ContextMenuTrigger.rightClicked`, unter Linux nötig,
+  damit der Panel es überhaupt bekommt); Linksklick zeigt das Fenster (Windows, macOS).
 - Linux meldet keine Klicks auf das Symbol, nur das Menü geht.
-- **Windows:** Das Symbol braucht ICO; die App macht es zur Laufzeit aus `…-klein.png`
-  (`icoAusPng`). Richtlinien, die `HKCU\…\Run` sperren, führen zu einer Meldung am Schalter;
+- **Windows:** Die App macht das Symbol zur Laufzeit als ICO aus `…-klein.png` (`icoAusPng`);
+  nativeapi nähme auch PNG. Richtlinien, die `HKCU\…\Run` sperren, führen zu einer Meldung am Schalter;
   die App bleibt dann nur bei offenem Programm im Infobereich.
 - **macOS:** Die Apps laufen in der Sandbox und dürfen kein LaunchAgent schreiben. Der
   Schalter zeigt darum den Hinweis und einen Knopf „Anmeldeobjekte öffnen“ (Systemeinstellungen >

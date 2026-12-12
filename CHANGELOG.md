@@ -12,9 +12,14 @@ ist veraltet (deprecated). rosenweg_basis importiert jetzt überall `package:mat
   `GlobalMaterialLocalizations` aus `material_ui` statt aus `flutter_localizations` (sonst
   zweideutiger Import bzw. zwei verschiedene `ThemeData`/`MaterialApp`-Typen).
 - Abhängigkeiten auf neueste passende Fassungen angehoben (u. a. pdfrx 3.7, http 1.7, ffi 2.2).
-  Nicht angehoben: `flutter_local_notifications` (bleibt < 23, compileSdk 37), `tray_manager` 0.9 und
-  `window_manager` 0.7 (neue API auf nativeapi-Basis, eigener Umbau), `desktop_drop` 0.9
+  Nicht angehoben: `flutter_local_notifications` (bleibt < 23, compileSdk 37), `desktop_drop` 0.9
   (verlangt cross_file 0.4, unverträglich mit share_plus 13).
+- **`tray_manager` 0.9 und `window_manager` 0.7** (auf nativeapi): Infobereich und Fenster laufen über
+  deren native API (`TrayIcon`, `Menu`/`MenuItem`, `WindowManager.instance.getCurrent()`,
+  `WindowCloseRequestedEvent`), nicht über die veraltete `legacy.dart`-Brücke. Funktion unverändert
+  (Symbol, Menü Öffnen/Jetzt prüfen/Beenden, Klick öffnet, Schliessen versteckt). Setzt
+  **Flutter >= 3.50 / Dart 3.14** voraus. Linux baut ohne `libayatana-appindicator3-dev`, braucht dafür
+  `libxi-dev` (in `app.yml`/`beispiel.yml` getauscht).
 
 ## 0.17.0 – Push für jede App (FCM, sonst eigene Verbindung) und „Vorführung ansehen“
 

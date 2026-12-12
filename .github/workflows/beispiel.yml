@@ -53,7 +53,7 @@ jobs:
           apt-get update -qq
           DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
             ca-certificates clang cmake ninja-build pkg-config xz-utils curl unzip git zstd \
-            libgtk-3-dev liblzma-dev libstdc++-14-dev libsecret-1-dev libjsoncpp-dev libayatana-appindicator3-dev >/dev/null
+            libgtk-3-dev liblzma-dev libstdc++-14-dev libsecret-1-dev libjsoncpp-dev libxi-dev >/dev/null
 
       - uses: actions/checkout@v7
 
