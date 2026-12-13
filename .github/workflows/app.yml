@@ -66,7 +66,9 @@
 # Runner: Job wahl (runner-wahl.yml) entscheidet fuer Linux, Android und
 # Windows zwischen eigenen Runnern und GitHub-gehosteten: privates Repo immer
 # eigene, oeffentliches haelt beide beschaeftigt (eigener frei -> eigene, sonst
-# GitHub mit Platz, sonst kuerzere Warteschlange), Forks nie. macOS und iOS laufen immer bei GitHub (macos-latest). Caches ueber actions/cache
+# GitHub mit Platz, sonst kuerzere Warteschlange), Forks nie. macOS und iOS laufen immer bei GitHub (macos-latest). Auf
+# den eigenen Linux-Runnern laden Gradle und pub ueber den Paket-Proxy (CT 151,
+# .github/actions/paket-proxy); Maven Central drosselt unsere IPv4 sonst mit HTTP 429. Caches ueber actions/cache
 # (Schluessel = Version + Pruefsumme; ein PR kann den Cache von main nicht
 # ueberschreiben). Windows laeuft in oeffentlichen Repos immer (Minuten
 # gratis), in einem privaten App-Repo nur fuer ein Release, von Hand
@@ -561,6 +563,13 @@ jobs:
             echo "PUB_GET=flutter pub get" >> "$GITHUB_ENV"
           fi
 
+      # Eigene Linux-Runner: Gradle und pub ueber den Paket-Proxy (CT 151); sonst nichts
+      - &paket_proxy
+        name: Paket-Proxy (nur eigene Runner)
+        uses: Rosenweg/rosenweg-basis/.github/actions/paket-proxy@main
+        with:
+          ordner: ${{ inputs.ordner }}
+
       - name: Pruefen und bauen
         run: |
           set -euo pipefail
@@ -664,6 +673,8 @@ jobs:
           rm -rf "$C/pub-cache/git"
 
       - *basis
+
+      - *paket_proxy
 
       - name: Web bauen
         run: |
@@ -808,6 +819,8 @@ jobs:
           rm -rf "$C/pub-cache/git"
 
       - *basis
+
+      - *paket_proxy
 
       # Nur beim Release (Job version: los); sonst immer Debug-Signatur
       # (Pull Request, Push ohne neue Version), die Secrets kommen dann gar nicht in den Job.

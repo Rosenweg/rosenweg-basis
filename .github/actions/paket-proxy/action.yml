@@ -1,0 +1,81 @@
+name: Paket-Proxy (nur eigene Runner)
+description: >-
+  Auf den eigenen Linux-Runnern (CT 140/145) laden Gradle und pub ueber den
+  internen Paket-Proxy (CT 151 paket-proxy auf pve2, Reposilite + nginx-Cache;
+  Betrieb: Rosenweg/Website paket-proxy/README.md). Grund: Maven Central drosselt
+  unsere gemeinsame IPv4 je Datei (HTTP 429, z. B. Robolectric nativeruntime).
+  Auf GitHub-gehosteten Runnern und unter Windows/macOS tut die Action nichts.
+  Aufruf NACH dem Setzen von GRADLE_USER_HOME/PUB_CACHE und nach dem Checkout.
+  Mit --enforce-lockfile vertraeglich: in der Arbeitskopie wird in pubspec.lock
+  nur url "https://pub.dev" auf den Proxy umgeschrieben, die sha256 je Paket
+  bleiben und werden weiter geprueft.
+
+inputs:
+  ordner:
+    description: Ordner, unter dem die pubspec.lock-Dateien umgeschrieben werden
+    required: false
+    default: "."
+  proxy:
+    description: Adresse des Paket-Proxys (ohne / am Ende)
+    required: false
+    default: http://pakete.rosenweg4303.ch
+
+runs:
+  using: composite
+  steps:
+    - name: Gradle und pub auf den Paket-Proxy
+      if: runner.environment == 'self-hosted' && runner.os == 'Linux'
+      shell: bash
+      env:
+        PROXY: ${{ inputs.proxy }}
+        ORDNER: ${{ inputs.ordner }}
+      run: |
+        set -euo pipefail
+        case "$PROXY" in http://*|https://*) ;; *) echo "::error::proxy: http(s)-Adresse erwartet"; exit 1 ;; esac
+        case "$PROXY" in *[!A-Za-z0-9.:/\[\]-]*|*/) echo "::error::proxy: ungueltige Zeichen oder / am Ende"; exit 1 ;; esac
+        if ! curl -fsS -m 10 -o /dev/null "$PROXY/gesund"; then
+          echo "::warning::Paket-Proxy $PROXY nicht erreichbar - Gradle und pub laden direkt."
+          exit 0
+        fi
+        # Gradle: Init-Script im aktiven GRADLE_USER_HOME
+        d="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"; mkdir -p "$d"
+        sed "s#PAKET_PROXY_URL#$PROXY#" > "$d/paket-proxy.gradle" <<'GRADLE'
+        // Paket-Proxy der eigenen Runner (CT 151 paket-proxy, Rosenweg/Website paket-proxy/README.md).
+        // Leitet die oeffentlichen Maven-Quellen 1:1 auf die Spiegel des Proxys um; Reihenfolge und
+        // content-Filter der Repos bleiben, Rosenweg-Pakete (GitHub Packages) bleiben unberuehrt.
+        def proxy = 'PAKET_PROXY_URL'
+        def ziele = [
+            'https://repo.maven.apache.org/maven2'                         : 'central',
+            'https://repo1.maven.org/maven2'                               : 'central',
+            'https://maven-central.storage-download.googleapis.com/maven2' : 'central',
+            'https://dl.google.com/dl/android/maven2'                      : 'google',
+            'https://maven.google.com'                                     : 'google',
+            'https://plugins.gradle.org/m2'                                : 'gradle-plugins',
+            'https://jitpack.io'                                           : 'jitpack',
+        ]
+        def umleiten = { repos ->
+            repos.withType(MavenArtifactRepository).configureEach { r ->
+                def ziel = ziele[r.url.toString().replaceAll('/+$', '')]
+                if (ziel) {
+                    r.url = "$proxy/$ziel"
+                    r.allowInsecureProtocol = proxy.startsWith('http:')
+                }
+            }
+        }
+        beforeSettings { s ->
+            umleiten(s.pluginManagement.repositories)
+            umleiten(s.dependencyResolutionManagement.repositories)
+            umleiten(s.buildscript.repositories)
+        }
+        allprojects { p ->
+            umleiten(p.buildscript.repositories)
+            umleiten(p.repositories)
+        }
+        GRADLE
+        # pub: PUB_HOSTED_URL fuer alle folgenden Schritte, Lockdateien auf dieselbe Adresse
+        echo "PUB_HOSTED_URL=$PROXY/pub" >> "$GITHUB_ENV"
+        n=0
+        while IFS= read -r -d '' f; do
+          sed -i "s#url: \"https://pub.dev\"#url: \"$PROXY/pub/\"#" "$f"; n=$((n + 1))
+        done < <(find "$ORDNER" -name pubspec.lock -not -path '*/.git/*' -not -path '*/.dart_tool/*' -print0)
+        echo "Paket-Proxy $PROXY: Gradle-Init-Script in $d, PUB_HOSTED_URL gesetzt, $n pubspec.lock umgeschrieben"
