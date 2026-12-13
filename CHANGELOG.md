@@ -1,3 +1,16 @@
+## 0.19.0 – Java 25 (Android)
+
+Entscheid Stefan 12.12.2026: neueste LTS. commons-rosenweg baut ab cloud 0.17.0, updater 0.2.0,
+zustellung 0.2.0 mit JVM-Target 25 (commons-rosenweg #37).
+
+- **Android-Plugin:** JVM-Target 25, compileSdk 37.2, cloud 0.17.0, updater 0.2.0, zustellung 0.2.0.
+- **Vorlage und Beispiel:** JVM-Target 25 und compileSdk 37.2 (statt `flutter.compileSdkVersion` = 36;
+  androidx core 1.19 / Compose 1.13 aus commons verlangen mindestens 37.1).
+- **CI (`app.yml`, `beispiel.yml`):** Temurin 25.0.5.1+2 statt 21 (Gradle 9.x läuft darauf).
+- **Apps müssen beim Wechsel auf 0.19.0** in `android/app/build.gradle.kts` dasselbe eintragen:
+  `JavaVersion.VERSION_25`, `JvmTarget.JVM_25`, compileSdk 37.2 (Block wie in der Vorlage); sonst
+  scheitert der Bau an Inline-Funktionen aus commons bzw. an der AAR-Prüfung (minCompileSdk).
+
 ## 0.18.0 – Material aus `package:material_ui` statt `package:flutter/material.dart`
 
 Flutter hat Material ab 3.47 in das Paket `material_ui` ausgelagert; `package:flutter/material.dart`

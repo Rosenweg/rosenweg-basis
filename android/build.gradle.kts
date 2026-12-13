@@ -57,11 +57,15 @@ plugins {
 android {
     namespace = "ch.rosenweg4303.basis"
 
-    compileSdk = 36
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_25
+        targetCompatibility = JavaVersion.VERSION_25
     }
 
     sourceSets {
@@ -78,7 +82,7 @@ android {
 
 kotlin {
     compilerOptions {
-        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_25
     }
 }
 
@@ -96,18 +100,18 @@ dependencies {
     // Anmeldeschirm (Karte, Rosenweg-Konto oder QR-Code), Rosenweg-Anmeldung und Karten-Sitzung -
     // derselbe Code wie in den Kotlin-Apps und (Aussehen/Kartenleser) in Rosenweg Geraet.
     // Ab 0.12.0 "QR-Code scannen": bringt CAMERA (gefragt erst beim Tippen, Kamera nicht Pflicht).
-    implementation("ch.rosenweg4303:cloud:0.15.2")
+    implementation("ch.rosenweg4303:cloud:0.17.0")
     // Rosenweg Updater ausdruecklich (cloud bringt dieselbe Fassung mit): ab 0.1.4 kennt er
     // ch.rosenweg4303.vm/.salz/.profil, ab 0.1.5 plant er erst nach WorkManager ein (vorher
     // "Start: IllegalStateException"), ab 0.1.6 "Nach Updates suchen" (jetztPruefen) und eigene
     // Meldungsnummer. Startet von selbst (ContentProvider UpdaterStart).
     // Play-Build (rosenwegPlay, siehe unten): ohne Updater - Apps aus Google Play duerfen sich nicht
     // selbst installieren (REQUEST_INSTALL_PACKAGES). Das Plugin ruft ihn nur per Name auf.
-    if (!rosenwegPlay) implementation("ch.rosenweg4303:updater:0.1.10")
+    if (!rosenwegPlay) implementation("ch.rosenweg4303:updater:0.2.0")
     // RosenwegPush (lib/src/push.dart, docs/push.md): kann FCM nicht zustellen, eigene MQTT-Verbindung
     // zum Rosenweg-Broker - das getestete Modul der Kotlin-Apps (Uhr), Regeln wie Zustellweg.kt.
     // Der Dienst laeuft nur, wenn die App RosenwegPush einschaltet (PushStart.kt).
-    implementation("ch.rosenweg4303:zustellung:0.1.0")
+    implementation("ch.rosenweg4303:zustellung:0.2.0")
     // Meldung -> HintergrundAbfrage der App sofort (WorkManager des Plugins workmanager, PushNachricht.kt)
     implementation("androidx.work:work-runtime:2.11.2")
     // dateiOeffnen: FileProvider (Datei mit der passenden App oeffnen, z. B. .ics im Kalender)
