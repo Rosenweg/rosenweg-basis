@@ -18,7 +18,7 @@ inputs:
   proxy:
     description: Adresse des Paket-Proxys (ohne / am Ende)
     required: false
-    default: http://pakete.rosenweg4303.ch
+    default: https://pakete.rosenweg4303.ch
 
 runs:
   using: composite
@@ -31,7 +31,7 @@ runs:
         ORDNER: ${{ inputs.ordner }}
       run: |
         set -euo pipefail
-        case "$PROXY" in http://*|https://*) ;; *) echo "::error::proxy: http(s)-Adresse erwartet"; exit 1 ;; esac
+        case "$PROXY" in https://*) ;; *) echo "::error::proxy: nur https (gueltiges Zertifikat, edge-traefik)"; exit 1 ;; esac
         case "$PROXY" in *[!A-Za-z0-9.:/\[\]-]*|*/) echo "::error::proxy: ungueltige Zeichen oder / am Ende"; exit 1 ;; esac
         if ! curl -fsS -m 10 -o /dev/null "$PROXY/gesund"; then
           echo "::warning::Paket-Proxy $PROXY nicht erreichbar - Gradle und pub laden direkt."
@@ -58,7 +58,6 @@ runs:
                 def ziel = ziele[r.url.toString().replaceAll('/+$', '')]
                 if (ziel) {
                     r.url = "$proxy/$ziel"
-                    r.allowInsecureProtocol = proxy.startsWith('http:')
                 }
             }
         }
