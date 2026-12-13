@@ -15,6 +15,7 @@ class RosenwegKonfig {
     this.scopes = 'openid email profile offline_access',
     this.api = 'https://rosenweg4303.ch',
     this.hausDnsName = 'location',
+    this.hausDnsNameVoll = 'location.rosenweg4303.ch',
     this.hausDnsWert = 'Rosenweg GBT',
     this.hausDnsZeit = const Duration(milliseconds: 1500),
     this.anmeldungHoechstensAlt = const Duration(days: 30),
@@ -39,6 +40,10 @@ class RosenwegKonfig {
   /// oeffentlich nicht vorhanden. Exakter Vergleich. Nur ein Hinweis, keine
   /// Sicherheit.
   final String hausDnsName;
+
+  /// Derselbe TXT-Eintrag unter der eigenen Domain. Beide Namen werden gefragt, einer genuegt
+  /// (Stefan 13.12.2026): die lokale TLD reicht nicht jeder Namensdienst weiter.
+  final String hausDnsNameVoll;
   final String hausDnsWert;
   final Duration hausDnsZeit;
 

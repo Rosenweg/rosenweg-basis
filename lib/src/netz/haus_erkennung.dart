@@ -11,7 +11,7 @@ import '../plattform.dart';
 /// "Im Haus?" — per DNS (Entscheid Stefan, 26.11.2026; aus rosenweg-vm).
 ///
 /// Der interne DNS (UniFi-Gateway) beantwortet den TXT-Eintrag
-/// [RosenwegKonfig.hausDnsName] mit [RosenwegKonfig.hausDnsWert]; oeffentlich gibt es den
+/// [RosenwegKonfig.hausDnsName] (und [RosenwegKonfig.hausDnsNameVoll]) mit [RosenwegKonfig.hausDnsWert]; oeffentlich gibt es den
 /// Eintrag nicht. Der Name ist die lokale TLD "location." — derselbe Anker wie bei
 /// den Laptops (os-stationen) und den geteilten Telefonen: eine TLD, die es
 /// oeffentlich nicht gibt, kann niemand versehentlich veroeffentlichen. Gefragt wird der Resolver, den das GERAET gerade benutzt —
@@ -40,8 +40,30 @@ class HausErkennung {
     try {
       final server = await _server().timeout(zeit);
       if (server.isEmpty) return false;
-      final werte = await txtAbfragen(konfig.hausDnsName, server, zeit: zeit, port: port);
-      return werte.contains(konfig.hausDnsWert);
+      // Jeder Namensdienst und beide Namen einzeln: ein Treffer genuegt. Eine leere Antwort
+      // (z. B. vom oeffentlichen Namensdienst, den das Netz daneben nennt) entscheidet nicht
+      // allein - bei txtAbfragen ueber alle Server gilt die erste Antwort.
+      final namen = {konfig.hausDnsName, konfig.hausDnsNameVoll}.where((n) => n.isNotEmpty);
+      final fragen = [
+        for (final s in server)
+          for (final n in namen)
+            txtAbfragen(n, [s], zeit: zeit, port: port)
+                .then((w) => w.contains(konfig.hausDnsWert))
+                .catchError((Object _) => false),
+      ];
+      final ergebnis = Completer<bool>();
+      var offen = fragen.length;
+      for (final f in fragen) {
+        f.then((treffer) {
+          if (ergebnis.isCompleted) return;
+          if (treffer) {
+            ergebnis.complete(true);
+          } else if (--offen == 0) {
+            ergebnis.complete(false);
+          }
+        });
+      }
+      return await ergebnis.future;
     } catch (_) {
       return false; // keine Antwort / Fehler = unterwegs
     }
