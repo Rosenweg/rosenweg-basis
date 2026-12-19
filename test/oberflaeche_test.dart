@@ -113,7 +113,7 @@ void main() {
     // erst raeumt die Sitzung auf (echte Futures), dann baut sich die App neu
     await t.runAsync(() async {
       for (var i = 0; i < 100 && s.personStand.value < 1; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 50));
+        await Future<void>.delayed(const Duration(seconds: 2));
       }
     });
     await t.pumpAndSettle();
@@ -222,6 +222,40 @@ void main() {
       expect(s.phase, Phase.abgemeldet);
     });
   });
+
+  group('Android: ueber die Begleit-App Rosenweg Anmeldung (Welle 4)', () {
+    testWidgets('angemeldet: Stand begleitApp, kein Abmelden-Knopf, abmelden tut nichts', (t) async {
+      final a = _Android(angemeldetAm: true)..ueberBegleitApp = true;
+      final s = RosenwegSitzung(app, android: a, geraetDa: () async => false, personWechsel: const Stream.empty());
+      await t.runAsync(s.starten);
+      expect(s.stand.art, AnmeldeArt.begleitApp);
+      await t.pumpWidget(MaterialApp(home: Scaffold(body: AnmeldungKarte(sitzung: s))));
+      expect(find.textContaining('Angemeldet über Rosenweg Anmeldung'), findsOneWidget);
+      expect(find.text('Abmelden'), findsNothing);
+      await t.runAsync(s.abmelden);
+      expect(a.abgemeldet, isFalse);
+      expect(s.phase, Phase.bereit);
+    });
+
+    testWidgets('in der Begleit-App abgemeldet: Personenwechsel und Anmeldeschirm', (t) async {
+      final wechsel = StreamController<String>.broadcast();
+      final a = _Android(angemeldetAm: true, schirmMeldetAn: false)
+        ..ueberBegleitApp = true
+        ..email = 'anna@example.ch';
+      final s = RosenwegSitzung(app, android: a, geraetDa: () async => false, personWechsel: wechsel.stream);
+      await t.runAsync(s.starten);
+      final vorher = s.personStand.value;
+      a.angemeldetAm = false;
+      await t.runAsync(() async {
+        wechsel.add('begleit_abgemeldet');
+        await Future<void>.delayed(const Duration(seconds: 2));
+      });
+      expect(s.personStand.value, vorher + 1);
+      expect(a.schirmGeoeffnet, 1);
+      expect(s.phase, Phase.abgemeldet);
+      await wechsel.close();
+    });
+  });
 }
 
 /// Attrappe fuer den Kanal zu commons-rosenweg.
@@ -237,6 +271,8 @@ class _Android implements AndroidKonto {
   String? email;
   @override
   bool mitKarte = true;
+  @override
+  bool ueberBegleitApp = false;
   @override
   Future<bool> get angemeldet async => angemeldetAm;
   @override

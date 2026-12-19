@@ -17,7 +17,10 @@ import '../plattform.dart';
 /// Token, Karten-Sitzung (Schluessel im Android-Keystore) und Browser-
 /// Anmeldung liegen in Kotlin (RosenwegAnmeldung, KartenSitzung). Dart sieht
 /// nur das kurzlebige Zugangs-Token fuer die API. Jede App meldet sich selbst
-/// an. Auf dem Desktop bleibt [RosenwegKonto] (Browser, Kerberos).
+/// an - ausser die Begleit-App "Rosenweg Anmeldung" ist angemeldet (Welle 4):
+/// dann kommt das Token von dort (Kind-Token, 5 Minuten, nur fuer diese App),
+/// ohne eigenen Schirm und ohne eigenes Abmelden ([ueberBegleitApp]).
+/// Auf dem Desktop bleibt [RosenwegKonto] (Browser, Kerberos).
 abstract class AndroidKonto implements Zugangsquelle {
   /// Angemeldet (Browser oder Karte)? Liest dabei Name und E-Mail.
   Future<bool> get angemeldet;
@@ -27,6 +30,10 @@ abstract class AndroidKonto implements Zugangsquelle {
 
   /// Mit der Karte angemeldet (nicht im Browser)?
   bool get mitKarte;
+
+  /// Angemeldet ueber die Begleit-App Rosenweg Anmeldung (fuer alle Apps)?
+  /// Dann gibt es in der App kein "Abmelden".
+  bool get ueberBegleitApp;
 
   /// Anmeldeschirm von commons-rosenweg zeigen; true = angemeldet.
   /// "Zurueck" auf dem Schirm schliesst die App (wie in den Kotlin-Apps).
@@ -57,6 +64,8 @@ class AndroidKontoKanal implements AndroidKonto {
   String? email;
   @override
   bool mitKarte = false;
+  @override
+  bool ueberBegleitApp = false;
 
   @override
   Future<bool> get angemeldet async {
@@ -64,6 +73,7 @@ class AndroidKontoKanal implements AndroidKonto {
     name = m['name'] as String?;
     email = m['email'] as String?;
     mitKarte = m['mitKarte'] == true;
+    ueberBegleitApp = m['ueberBegleitApp'] == true;
     return m['angemeldet'] == true;
   }
 
@@ -105,7 +115,7 @@ class AndroidKontoKanal implements AndroidKonto {
   @override
   Future<void> abmelden() async {
     name = email = null;
-    mitKarte = false;
+    mitKarte = ueberBegleitApp = false;
     await _kanal.invokeMethod<void>('abmelden');
   }
 }

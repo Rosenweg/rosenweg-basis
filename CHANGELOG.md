@@ -1,3 +1,23 @@
+## 0.20.0 – Anmeldung über die Begleit-App „Rosenweg Anmeldung“ (Android)
+
+Welle 4 des Plans `rosenweg-anmeldung-sso` (Website `docs/plans/`): einmal in der Begleit-App
+„Rosenweg Anmeldung“ anmelden, dann sind alle Rosenweg-Apps auf dem privaten Handy angemeldet.
+
+- **Android-Plugin:** cloud 0.18.0. Rangfolge Rosenweg Gerät > Rosenweg Anmeldung > eigene
+  Anmeldung (in commons-rosenweg); ist die Begleit-App angemeldet, kommt das Zugangs-Token als
+  Kind-Token (5 Minuten, nur für diese App) von dort statt aus dem eigenen Refresh-Token, ohne
+  eigenen Anmeldeschirm. Eine eigene Anmeldung übernimmt die Begleit-App automatisch (Plan 5.3).
+- **`kontoStand`** meldet `ueberBegleitApp`; `AndroidKonto.ueberBegleitApp` (neu, Attrappen in
+  Tests müssen es ergänzen), `AnmeldeArt.begleitApp` („Über Rosenweg Anmeldung“).
+- **Einstellungen/Kopf:** „Angemeldet über Rosenweg Anmeldung – für alle Rosenweg-Apps auf diesem
+  Handy“, kein „Abmelden“ (das geht nur in der Begleit-App); `RosenwegSitzung.abmelden` tut dann nichts.
+- **An-/Abmelden in der Begleit-App** kommt über den Personen-Kanal (`begleit_angemeldet` /
+  `begleit_abgemeldet`): andere Person oder abgemeldet räumt auf wie am geteilten Telefon
+  (`personStand`), abgemeldet führt zum Anmeldeschirm (bzw. „abgemeldet“ bei `ohneAnmeldung`).
+- Der native Anmeldeschirm bietet bei installierter, nicht angemeldeter Begleit-App „Mit Rosenweg
+  Anmeldung anmelden“ oder „Nur in dieser App anmelden“, sonst einen Hinweis mit Link auf /apps.
+- Apps brauchen nichts zu ändern außer der Basis-Version (Berechtigung und `<queries>` kommen aus cloud).
+
 ## 0.19.0 – Java 25 (Android)
 
 Entscheid Stefan 12.12.2026: neueste LTS. commons-rosenweg baut ab cloud 0.17.0, updater 0.2.0,
