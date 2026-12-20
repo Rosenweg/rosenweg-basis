@@ -227,6 +227,51 @@ env:
   SIGNIEREN: ${{ (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))) || (github.event_name == 'workflow_dispatch' && inputs.veroeffentlichen && github.ref == 'refs/heads/main') }}
   # Oeffentliches Repo: Windows, macOS und iOS immer bauen (Minuten gratis).
   OEFFENTLICH: ${{ github.event.repository.private == false }}
+  # Lebenszeichen fuer lange, stille Schritte (flutter build gibt minutenlang nichts aus):
+  # jede Minute geschaetzter Fortschritt in %, freier RAM und die aktivsten Prozesse. Nutzung im Schritt:
+  #   eval "$LEBENSZEICHEN"; mit_lebenszeichen flutter build linux --release
+  LEBENSZEICHEN: |
+    mit_lebenszeichen() {
+      # Prozent geschaetzt aus der Dauer des letzten erfolgreichen Laufs (gleiche App,
+      # gleicher Befehl, gleicher Runner); ohne Vorlauf nur Minuten.
+      local beginn ablage schluessel frueher=0
+      beginn=$(date +%s)
+      ablage="$HOME/.cache/rosenweg-flutter-ci/dauer"
+      mkdir -p "$ablage" 2>/dev/null || true
+      schluessel=$(printf '%s' "${APP:-${GITHUB_REPOSITORY##*/}}-$*" | tr -c 'A-Za-z0-9._-' '_' | cut -c1-150)
+      if [ -f "$ablage/$schluessel" ]; then frueher=$(tr -cd '0-9' < "$ablage/$schluessel"); fi
+      frueher=${frueher:-0}
+      (
+        while sleep 60 </dev/null >/dev/null 2>&1; do
+          s=$(( $(date +%s) - beginn ))
+          if [ "$frueher" -gt 0 ]; then
+            p=$(( s * 100 / frueher ))
+            if [ "$p" -lt 100 ]; then stand="$p% (sonst $(( (frueher + 59) / 60 )) min)"
+            else stand="laenger als sonst ($(( s / 60 )) statt $(( (frueher + 59) / 60 )) min)"; fi
+          else
+            stand="$(( s / 60 )) min (erster Lauf, noch keine Schaetzung)"
+          fi
+          info=""
+          case "${RUNNER_OS:-}" in
+            Linux) info="RAM frei $(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo) MB, aktiv: $(ps -eo pcpu=,comm= --sort=-pcpu | head -n 3 | awk '{printf "%s ",$2}')" ;;
+            macOS) info="aktiv: $(ps -Ao pcpu=,comm= -r | head -n 3 | awk '{n=split($2,a,"/"); printf "%s ",a[n]}')" ;;
+            Windows)
+              ps_befehl="\$o=Get-CimInstance Win32_OperatingSystem; \$p=(Get-Process | Sort-Object CPU -Descending | Select-Object -First 3 -ExpandProperty ProcessName) -join ' '; 'RAM frei ' + [int](\$o.FreePhysicalMemory/1024) + ' MB, aktiv: ' + \$p"
+              info=$(powershell -NoProfile -Command "$ps_befehl" 2>/dev/null </dev/null | tr -d '\r') ;;
+          esac
+          echo "... $*: $stand - $info"
+        done
+      ) &
+      local wache=$! rc=0
+      "$@" || rc=$?
+      kill "$wache" 2>/dev/null || true
+      wait "$wache" 2>/dev/null || true
+      if [ "$rc" -eq 0 ]; then
+        echo $(( $(date +%s) - beginn )) > "$ablage/$schluessel" 2>/dev/null || true
+        echo "... $* fertig nach $(( ($(date +%s) - beginn + 30) / 60 )) min"
+      fi
+      return "$rc"
+    }
 
 jobs:
   version:
@@ -573,6 +618,7 @@ jobs:
       - name: Pruefen und bauen
         run: |
           set -euo pipefail
+          eval "$LEBENSZEICHEN"
           cd "$ORDNER"
           flutter config --no-analytics --enable-linux-desktop >/dev/null
           $PUB_GET
@@ -587,7 +633,7 @@ jobs:
           # bei Fehler: nur "Build step for pdfium failed: 1"). Ein Fehlversuch
           # laesst eine leere .tgz zurueck; darum Zwischenstand loeschen und wiederholen.
           for versuch in 1 2 3; do
-            if flutter build linux --release; then break; fi
+            if mit_lebenszeichen flutter build linux --release; then break; fi
             [ "$versuch" -lt 3 ] || exit 1
             echo "::warning::flutter build linux Versuch $versuch gescheitert, neuer Versuch (pdfium-Download von printing?)"
             rm -rf build/linux/x64/release/pdfium-download build/linux/x64/release/pdfium-build build/linux/x64/release/pdfium-src
@@ -679,12 +725,13 @@ jobs:
       - name: Web bauen
         run: |
           set -euo pipefail
+          eval "$LEBENSZEICHEN"
           cd "$ORDNER"
           [ -f web/index.html ] || { echo "::error::web: true, aber web/index.html fehlt (werkzeug/web-einrichten.sh)"; exit 1; }
           grep -q 'authentik-auth.js' web/index.html || { echo "::error::web/index.html laedt /js/authentik-auth.js nicht (gemeinsame Anmeldung, docs/web.md)"; exit 1; }
           flutter config --no-analytics >/dev/null
           $PUB_GET
-          flutter build web --release --base-href "/app/$WEB_NAME/"
+          mit_lebenszeichen flutter build web --release --base-href "/app/$WEB_NAME/"
           # Versionsangabe an den Dateien, die der Browser nicht von selbst neu holt:
           # index.html -> flutter_bootstrap.js -> main.dart.js. (Der Webserver sagt
           # zusaetzlich no-cache; das hier haelt auch Zwischenspeicher davon ab,
@@ -850,10 +897,11 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -euo pipefail
+          eval "$LEBENSZEICHEN"
           cd "$ORDNER"
           flutter config --no-analytics >/dev/null
           $PUB_GET
-          flutter build apk --release
+          mit_lebenszeichen flutter build apk --release
           rm -rf ausgabe && mkdir ausgabe
           apk=build/app/outputs/flutter-apk/app-release.apk
           bt=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
@@ -888,9 +936,10 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -euo pipefail
+          eval "$LEBENSZEICHEN"
           cd "$ORDNER"
           [ -n "${SIGNING_STORE_FILE:-}" ] || { echo "::error::Play-Build braucht den Rosenweg-Signierschluessel"; exit 1; }
-          flutter build appbundle --release --dart-define=ROSENWEG_PLAY=true
+          mit_lebenszeichen flutter build appbundle --release --dart-define=ROSENWEG_PLAY=true
           aab=build/app/outputs/bundle/release/app-release.aab
           # Kein Updater im AAB: weder das Recht noch die Klasse
           bt=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
@@ -979,13 +1028,14 @@ jobs:
       - name: Bauen
         run: |
           set -euo pipefail
+          eval "$LEBENSZEICHEN"
           cd "$ORDNER"
           flutter config --no-analytics --enable-windows-desktop >/dev/null
           $PUB_GET
           # printing laedt pdfium beim CMake-Konfigurieren von github.com (Fehler
           # ohne Ausgabe: "Build step for pdfium failed"): bis zu 3 Versuche.
           for versuch in 1 2 3; do
-            if flutter build windows --release; then break; fi
+            if mit_lebenszeichen flutter build windows --release; then break; fi
             [ "$versuch" -lt 3 ] || exit 1
             echo "::warning::flutter build windows Versuch $versuch gescheitert, neuer Versuch (pdfium-Download von printing?)"
             rm -rf build/windows/x64/pdfium-download build/windows/x64/pdfium-build build/windows/x64/pdfium-src
@@ -1109,10 +1159,11 @@ jobs:
           RW_NOTAR_ISSUER: ${{ needs.version.outputs.los == 'true' && secrets.NOTAR_ISSUER || '' }}
         run: |
           set -euo pipefail
+          eval "$LEBENSZEICHEN"
           cd "$ORDNER"
           flutter config --no-analytics >/dev/null
           $PUB_GET
-          macos/installer/bauen.sh
+          mit_lebenszeichen macos/installer/bauen.sh
           ls -la build/macos-installer
 
       - name: Aufraeumen
@@ -1153,10 +1204,11 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -euo pipefail
+          eval "$LEBENSZEICHEN"
           cd "$ORDNER"
           flutter config --no-analytics >/dev/null
           $PUB_GET
-          flutter build ios --release --no-codesign
+          mit_lebenszeichen flutter build ios --release --no-codesign
           rm -rf ausgabe && mkdir -p ausgabe/Payload
           cp -R build/ios/iphoneos/Runner.app ausgabe/Payload/
           (cd ausgabe && zip -qry "$APP-$VERSION-ios-unsigniert.ipa" Payload && rm -rf Payload)

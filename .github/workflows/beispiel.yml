@@ -38,6 +38,51 @@ permissions:
   contents: read
 
 env:
+  # wie in app.yml - Lebenszeichen fuer lange, stille Schritte (flutter build gibt minutenlang nichts aus):
+  # jede Minute geschaetzter Fortschritt in %, freier RAM und die aktivsten Prozesse. Nutzung im Schritt:
+  #   eval "$LEBENSZEICHEN"; mit_lebenszeichen flutter build linux --release
+  LEBENSZEICHEN: |
+    mit_lebenszeichen() {
+      # Prozent geschaetzt aus der Dauer des letzten erfolgreichen Laufs (gleiche App,
+      # gleicher Befehl, gleicher Runner); ohne Vorlauf nur Minuten.
+      local beginn ablage schluessel frueher=0
+      beginn=$(date +%s)
+      ablage="$HOME/.cache/rosenweg-flutter-ci/dauer"
+      mkdir -p "$ablage" 2>/dev/null || true
+      schluessel=$(printf '%s' "${APP:-${GITHUB_REPOSITORY##*/}}-$*" | tr -c 'A-Za-z0-9._-' '_' | cut -c1-150)
+      if [ -f "$ablage/$schluessel" ]; then frueher=$(tr -cd '0-9' < "$ablage/$schluessel"); fi
+      frueher=${frueher:-0}
+      (
+        while sleep 60 </dev/null >/dev/null 2>&1; do
+          s=$(( $(date +%s) - beginn ))
+          if [ "$frueher" -gt 0 ]; then
+            p=$(( s * 100 / frueher ))
+            if [ "$p" -lt 100 ]; then stand="$p% (sonst $(( (frueher + 59) / 60 )) min)"
+            else stand="laenger als sonst ($(( s / 60 )) statt $(( (frueher + 59) / 60 )) min)"; fi
+          else
+            stand="$(( s / 60 )) min (erster Lauf, noch keine Schaetzung)"
+          fi
+          info=""
+          case "${RUNNER_OS:-}" in
+            Linux) info="RAM frei $(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo) MB, aktiv: $(ps -eo pcpu=,comm= --sort=-pcpu | head -n 3 | awk '{printf "%s ",$2}')" ;;
+            macOS) info="aktiv: $(ps -Ao pcpu=,comm= -r | head -n 3 | awk '{n=split($2,a,"/"); printf "%s ",a[n]}')" ;;
+            Windows)
+              ps_befehl="\$o=Get-CimInstance Win32_OperatingSystem; \$p=(Get-Process | Sort-Object CPU -Descending | Select-Object -First 3 -ExpandProperty ProcessName) -join ' '; 'RAM frei ' + [int](\$o.FreePhysicalMemory/1024) + ' MB, aktiv: ' + \$p"
+              info=$(powershell -NoProfile -Command "$ps_befehl" 2>/dev/null </dev/null | tr -d '\r') ;;
+          esac
+          echo "... $*: $stand - $info"
+        done
+      ) &
+      local wache=$! rc=0
+      "$@" || rc=$?
+      kill "$wache" 2>/dev/null || true
+      wait "$wache" 2>/dev/null || true
+      if [ "$rc" -eq 0 ]; then
+        echo $(( $(date +%s) - beginn )) > "$ablage/$schluessel" 2>/dev/null || true
+        echo "... $* fertig nach $(( ($(date +%s) - beginn + 30) / 60 )) min"
+      fi
+      return "$rc"
+    }
   FLUTTER_VERSION: "3.50.3"
   FLUTTER_SHA256: 2e33e549e2dc61593bad95296ca55da2bae072c2d84e9c010d80a982037364ce
 
@@ -82,11 +127,12 @@ jobs:
       - name: Bauen
         working-directory: example
         run: |
+          eval "$LEBENSZEICHEN"
           flutter config --no-analytics --enable-linux-desktop >/dev/null
           flutter pub get
           # printing laedt pdfium beim Konfigurieren von github.com: bis zu 3 Versuche
           for versuch in 1 2 3; do
-            if flutter build linux --release; then break; fi
+            if mit_lebenszeichen flutter build linux --release; then break; fi
             [ "$versuch" -lt 3 ] || exit 1
             rm -rf build/linux/x64/release/pdfium-{download,build,src}
             sleep $((versuch * 20))
@@ -163,9 +209,10 @@ jobs:
           # android/build.gradle.kts holt commons-rosenweg aus GitHub Packages
           GITHUB_TOKEN: ${{ github.token }}
         run: |
+          eval "$LEBENSZEICHEN"
           flutter config --no-analytics >/dev/null
           flutter pub get
-          flutter build apk --debug
+          mit_lebenszeichen flutter build apk --debug
 
   macos-ios:
     # macOS/iOS nur beim Release (Tag beispiel-v*) oder von Hand – die
@@ -182,12 +229,15 @@ jobs:
       - name: macOS bauen
         working-directory: example
         run: |
+          eval "$LEBENSZEICHEN"
           flutter config --no-analytics >/dev/null
           flutter pub get
-          flutter build macos --debug
+          mit_lebenszeichen flutter build macos --debug
       - name: iOS bauen (ohne Signatur)
         working-directory: example
-        run: flutter build ios --debug --no-codesign
+        run: |
+          eval "$LEBENSZEICHEN"
+          mit_lebenszeichen flutter build ios --debug --no-codesign
 
   windows:
     if: github.ref_type != 'tag'
@@ -233,11 +283,12 @@ jobs:
       - name: Bauen
         working-directory: example
         run: |
+          eval "$LEBENSZEICHEN"
           flutter config --no-analytics --enable-windows-desktop >/dev/null
           flutter pub get
           # printing laedt pdfium beim Konfigurieren von github.com: bis zu 3 Versuche
           for versuch in 1 2 3; do
-            if flutter build windows --release; then break; fi
+            if mit_lebenszeichen flutter build windows --release; then break; fi
             [ "$versuch" -lt 3 ] || exit 1
             rm -rf build/windows/x64/pdfium-download build/windows/x64/pdfium-build build/windows/x64/pdfium-src
             sleep $((versuch * 20))
@@ -292,9 +343,10 @@ jobs:
           VERSION: ${{ steps.v.outputs.version }}
         run: |
           set -euo pipefail
+          eval "$LEBENSZEICHEN"
           flutter config --no-analytics >/dev/null
           flutter pub get
-          flutter build apk --release
+          mit_lebenszeichen flutter build apk --release
           apk=build/app/outputs/flutter-apk/app-release.apk
           bt=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
           badging=$("$bt/aapt2" dump badging "$apk" | head -n 1)
