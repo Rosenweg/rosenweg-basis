@@ -5,8 +5,12 @@
 #   * Ereignis aus einem Fork (pull_request mit fremdem Head-Repo): immer
 #     GitHub-gehostet. Fork-Code laeuft nie auf den eigenen Runnern.
 #   * Privates Repo: immer eigene Runner.
-#   * Oeffentliches Repo (Entscheid Stefan 10.12.2026: "alle beschaeftigt
-#     halten", eigene und GitHub-gehostete), je Art (Linux, Windows):
+#   * Oeffentliches Repo: immer GitHub-gehostet (Entscheid Stefan 20.12.2026:
+#     GitHub-Runner sind fuer oeffentliche Repos gratis und schneller - Windows
+#     6 statt 30 Min auf VM 142; die eigenen Runner bleiben den privaten Repos).
+#   * Nur mit Variable RUNNER_WAHL=gemischt (Repo oder Organisation) die fruehere
+#     Wahl (Entscheid Stefan 10.12.2026: "alle beschaeftigt halten", eigene und
+#     GitHub-gehostete), je Art (Linux, Windows):
 #       1. ein eigener frei (online, nicht busy) -> eigene;
 #       2. kein eigener erreichbar -> GitHub. Linux: kein Runner mit Label
 #          rosenweg (ein ausgeschalteter zaehlt als erreichbar, der
@@ -29,8 +33,6 @@
 #     ueber die Grenze gehen; den Rest gleicht der Ausgleich aus.
 #     Fehler (kein Secret, Runner-Liste oder Warteschlange nicht lesbar):
 #     GitHub-gehostet.
-#   * Variable RUNNER_WAHL=github (Repo oder Organisation): ein oeffentliches
-#     Repo nimmt immer GitHub-gehostete, z. B. wenn die eigenen Knoten ueberlastet sind.
 #   * macOS und iOS bleiben immer bei GitHub (dafuer ist dieser Workflow nicht
 #     da).
 #
@@ -114,8 +116,10 @@ jobs:
               return setze(LINUX_GH, WIN_GH, 'Fork: GitHub-gehostet');
             if (process.env.PRIVAT === 'true')
               return setze(LINUX_EIGEN, WIN_EIGEN, 'privates Repo: eigene Runner');
-            if (process.env.RUNNER_WAHL === 'github')
-              return setze(LINUX_GH, WIN_GH, 'RUNNER_WAHL=github: GitHub-gehostet');
+            // Stefan 20.12.2026: oeffentliche Repos immer GitHub-gehostet (gratis, Windows 6 statt 30 Min);
+            // die gemischte Wahl unten nur noch mit RUNNER_WAHL=gemischt.
+            if (process.env.RUNNER_WAHL !== 'gemischt')
+              return setze(LINUX_GH, WIN_GH, 'oeffentliches Repo: GitHub-gehostet');
             if (!process.env.TOKEN)
               return setze(LINUX_GH, WIN_GH, 'kein Zugang zur Runner-Liste: GitHub-gehostet');
             let runner;
