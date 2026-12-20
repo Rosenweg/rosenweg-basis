@@ -1,3 +1,13 @@
+## 0.20.1 – Logo-Rot statt Altrosa
+
+- **Farben:** Grundton der Apps ohne Gruppenfarbe ist jetzt das Logo-Rot `#D32F2F` mit
+  `fidelity` (wie die Gruppenfarben). Vorher ergab `#8B1E3F` mit `tonalSpot` ein fast violettes
+  Altrosa (`#8E4958`). Hell: primary `#AF101A`, primaryContainer `#D32F2F`; dunkel: primary
+  `#FFB3AC` (Stefan 20.12.2026). `test/farben_test.dart` prüft das und gibt die Werte für
+  commons-rosenweg `RosenwegStil` aus (`RW_FARBEN=1`).
+- **Android-Plugin:** cloud 0.18.2 – native Anmeldeseiten im Rosenweg-Design (seit 0.18.1) und
+  ebenfalls in Logo-Rot.
+
 ## 0.20.0 – Anmeldung über die Begleit-App „Rosenweg Anmeldung“ (Android)
 
 Welle 4 des Plans `rosenweg-anmeldung-sso` (Website `docs/plans/`): einmal in der Begleit-App
