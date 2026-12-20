@@ -9,6 +9,9 @@
 #               Push (github.event.before) gegen github.sha; Push mit neuer Version
 #               (Release): letztes Release v* gegen github.sha, damit nichts fehlt, was
 #               seit dem letzten Release in main kam; fehlt der Vergleichsstand: alles.
+#   doppelt     Push auf main ohne Release: wurde genau dieser Stand (gleicher
+#               git-Baum) schon in einem Pull Request erfolgreich gebaut, baut der
+#               Push nichts (werkzeug/schon-geprueft.sh, Stefan 20.12.2026).
 #   alle        lib/, assets/, test/, l10n/, pubspec.yaml (ausser nur "version:"),
 #               pubspec.lock, analysis_options.yaml, die Workflow-Dateien app.yml und
 #               runner-wahl.yml, unbekannte Dateien; ausserdem von Hand gestartetes
@@ -234,6 +237,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      actions: read   # Push auf main: schon im Pull Request gebaut? (werkzeug/schon-geprueft.sh)
     outputs:
       version: ${{ steps.v.outputs.version }}
       tag: ${{ steps.v.outputs.tag }}
@@ -433,6 +437,23 @@ jobs:
               fi
             fi
           fi
+          # Push auf main ohne Release: wurde genau dieser Stand (gleicher git-Baum) schon in
+          # einem Pull Request erfolgreich gebaut, nichts nochmals bauen (Stefan 20.12.2026:
+          # PR-Bau, Push-Bau und Release-Bau waeren dreimal derselbe Code). Weicht main ab
+          # oder scheitert die Abfrage: bauen wie bisher.
+          geprueft=""
+          if [ "$EREIGNIS" = push ] && [ "$REF_TYP" != tag ] && [ "$LOS" != true ] && [ -z "$grund_alle" ]; then
+            sg=$(dirname "$skript")/schon-geprueft.sh
+            if [ -f "$sg" ]; then
+              rc=0; geprueft=$(bash "$sg" --baum "$(git rev-parse "$NACHHER^{tree}")") || rc=$?
+              case $rc in
+                0) echo "::notice::Dieser Stand wurde schon im Pull Request gebaut ($geprueft): nichts nochmals bauen."
+                   grund="schon im Pull Request gebaut: $geprueft" ;;
+                1) geprueft=""; echo "Kein erfolgreicher Pull-Request-Lauf mit genau diesem Stand: bauen." ;;
+                *) geprueft=""; echo "::notice::Pruefung auf frueheren Pull-Request-Bau scheitert: bauen." ;;
+              esac
+            fi
+          fi
           echo "$ergebnis"
           # erlaubt (Aufrufer, Runner-Regeln) UND (geaendert ODER noch nicht veroeffentlicht)
           bauen=0; unver=""
@@ -441,6 +462,7 @@ jobs:
               frei=FREI_${p^^}; frei=${!frei}
               geaendert=$(sed -n "s/^$p=//p" <<<"$ergebnis")
               [[ " $erzwungen " == *" $p "* ]] && geaendert=true
+              [ -n "$geprueft" ] && geaendert=false
               if [ "$frei" = true ] && [ "$geaendert" = true ]; then echo "$p=true"; bauen=$((bauen+1))
               else echo "$p=false"; [ "$frei" = true ] && unver="$unver $p"; fi
             done
