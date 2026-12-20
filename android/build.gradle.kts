@@ -107,7 +107,7 @@ dependencies {
     // Meldungsnummer. Startet von selbst (ContentProvider UpdaterStart).
     // Play-Build (rosenwegPlay, siehe unten): ohne Updater - Apps aus Google Play duerfen sich nicht
     // selbst installieren (REQUEST_INSTALL_PACKAGES). Das Plugin ruft ihn nur per Name auf.
-    if (!rosenwegPlay) implementation("ch.rosenweg4303:updater:0.2.0")
+    if (!rosenwegPlay) implementation("ch.rosenweg4303:updater:0.2.1")
     // RosenwegPush (lib/src/push.dart, docs/push.md): kann FCM nicht zustellen, eigene MQTT-Verbindung
     // zum Rosenweg-Broker - das getestete Modul der Kotlin-Apps (Uhr), Regeln wie Zustellweg.kt.
     // Der Dienst laeuft nur, wenn die App RosenwegPush einschaltet (PushStart.kt).
