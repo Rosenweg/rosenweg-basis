@@ -228,28 +228,48 @@ env:
   # Oeffentliches Repo: Windows, macOS und iOS immer bauen (Minuten gratis).
   OEFFENTLICH: ${{ github.event.repository.private == false }}
   # Lebenszeichen fuer lange, stille Schritte (flutter build gibt minutenlang nichts aus):
-  # jede Minute Laufzeit, freier RAM und die aktivsten Prozesse. Nutzung im Schritt:
+  # jede Minute geschaetzter Fortschritt in %, freier RAM und die aktivsten Prozesse. Nutzung im Schritt:
   #   eval "$LEBENSZEICHEN"; mit_lebenszeichen flutter build linux --release
   LEBENSZEICHEN: |
     mit_lebenszeichen() {
-      local beginn; beginn=$(date +%s)
+      # Prozent geschaetzt aus der Dauer des letzten erfolgreichen Laufs (gleiche App,
+      # gleicher Befehl, gleicher Runner); ohne Vorlauf nur Minuten.
+      local beginn ablage schluessel frueher=0
+      beginn=$(date +%s)
+      ablage="$HOME/.cache/rosenweg-flutter-ci/dauer"
+      mkdir -p "$ablage" 2>/dev/null || true
+      schluessel=$(printf '%s' "${APP:-${GITHUB_REPOSITORY##*/}}-$*" | tr -c 'A-Za-z0-9._-' '_' | cut -c1-150)
+      if [ -f "$ablage/$schluessel" ]; then frueher=$(tr -cd '0-9' < "$ablage/$schluessel"); fi
+      frueher=${frueher:-0}
       (
         while sleep 60 </dev/null >/dev/null 2>&1; do
+          s=$(( $(date +%s) - beginn ))
+          if [ "$frueher" -gt 0 ]; then
+            p=$(( s * 100 / frueher ))
+            if [ "$p" -lt 100 ]; then stand="$p% (sonst $(( (frueher + 59) / 60 )) min)"
+            else stand="laenger als sonst ($(( s / 60 )) statt $(( (frueher + 59) / 60 )) min)"; fi
+          else
+            stand="$(( s / 60 )) min (erster Lauf, noch keine Schaetzung)"
+          fi
           info=""
           case "${RUNNER_OS:-}" in
-            Linux) info="RAM frei $(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo) MB, aktiv: $(ps -eo pcpu=,comm= --sort=-pcpu | head -n 3 | awk '{printf "%s %s%%  ",$2,$1}')" ;;
-            macOS) info="aktiv: $(ps -Ao pcpu=,comm= -r | head -n 3 | awk '{n=split($2,a,"/"); printf "%s %s%%  ",a[n],$1}')" ;;
+            Linux) info="RAM frei $(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo) MB, aktiv: $(ps -eo pcpu=,comm= --sort=-pcpu | head -n 3 | awk '{printf "%s ",$2}')" ;;
+            macOS) info="aktiv: $(ps -Ao pcpu=,comm= -r | head -n 3 | awk '{n=split($2,a,"/"); printf "%s ",a[n]}')" ;;
             Windows)
-              ps_befehl="\$o=Get-CimInstance Win32_OperatingSystem; \$p=(Get-Process | Sort-Object CPU -Descending | Select-Object -First 3 -ExpandProperty ProcessName) -join ', '; 'RAM frei ' + [int](\$o.FreePhysicalMemory/1024) + ' MB, meiste CPU-Zeit: ' + \$p"
+              ps_befehl="\$o=Get-CimInstance Win32_OperatingSystem; \$p=(Get-Process | Sort-Object CPU -Descending | Select-Object -First 3 -ExpandProperty ProcessName) -join ' '; 'RAM frei ' + [int](\$o.FreePhysicalMemory/1024) + ' MB, aktiv: ' + \$p"
               info=$(powershell -NoProfile -Command "$ps_befehl" 2>/dev/null </dev/null | tr -d '\r') ;;
           esac
-          echo "... $* laeuft seit $(( ($(date +%s) - beginn) / 60 )) min - $info"
+          echo "... $*: $stand - $info"
         done
       ) &
       local wache=$! rc=0
       "$@" || rc=$?
       kill "$wache" 2>/dev/null || true
       wait "$wache" 2>/dev/null || true
+      if [ "$rc" -eq 0 ]; then
+        echo $(( $(date +%s) - beginn )) > "$ablage/$schluessel" 2>/dev/null || true
+        echo "... $* fertig nach $(( ($(date +%s) - beginn + 30) / 60 )) min"
+      fi
       return "$rc"
     }
 
@@ -1139,10 +1159,11 @@ jobs:
           RW_NOTAR_ISSUER: ${{ needs.version.outputs.los == 'true' && secrets.NOTAR_ISSUER || '' }}
         run: |
           set -euo pipefail
+          eval "$LEBENSZEICHEN"
           cd "$ORDNER"
           flutter config --no-analytics >/dev/null
           $PUB_GET
-          macos/installer/bauen.sh
+          mit_lebenszeichen macos/installer/bauen.sh
           ls -la build/macos-installer
 
       - name: Aufraeumen
