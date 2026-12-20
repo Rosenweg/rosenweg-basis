@@ -10,7 +10,7 @@ Die Zeichen in diesem Ordner stehen rechts unten in der weissen Plakette der App
 | `unterlagen` | eigene Zeichnung (Rosenweg), 28.11.2026: Ordner mit Dokument (Blatt mit Eselsohr steckt im Ordner), statt Material Symbols „topic“ | GPL-3.0-or-later wie das Repo |
 | `salz` | eigene Zeichnung, aus Rosenweg/rosenweg-salz `assets/logo/zeichen/salz.svg` | GPL-3.0-or-later |
 | `stationen` | eigene Zeichnung, aus Rosenweg/os-stationen `docs/logo-zeichen.svg` (daraus ist dort `docs/logo.svg` gebaut; der Baukasten ergibt mit diesem Zeichen genau dieses Logo) | GPL-3.0-or-later |
-| alle übrigen (Flutter-Apps aus `../flutter-apps.txt`) | zusammengesetzt mit `../zeichen-zusammensetzen.py` aus **Material Symbols** (Rounded, gefüllt, Strichstärke 600) von Google; welches Symbol, steht als Kommentar in jeder Datei | Apache License 2.0 |
+| alle übrigen (Flutter-Apps aus `../flutter-apps.txt`, dazu `browser`: Material „explore“ mit „bookmark“) | zusammengesetzt mit `../zeichen-zusammensetzen.py` aus **Material Symbols** (Rounded, gefüllt, Strichstärke 600) von Google; welches Symbol, steht als Kommentar in jeder Datei | Apache License 2.0 |
 
 Material Symbols: <https://github.com/google/material-design-icons>, Copyright Google LLC,
 lizenziert unter der Apache License 2.0 (<https://www.apache.org/licenses/LICENSE-2.0>).
