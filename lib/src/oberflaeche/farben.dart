@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../konfig.dart';
 
-/// Farben der Rosenweg-Apps. Rot und Dunkelrot aus dem Logo (A2), der
-/// Grundton fuer Material 3 aus rosenweg-vm.
+/// Farben der Rosenweg-Apps. Rot und Dunkelrot aus dem Logo (A2); der
+/// Grundton fuer Material 3 ist das Logo-Rot.
 class RosenwegFarben {
   RosenwegFarben._();
 
@@ -14,8 +14,10 @@ class RosenwegFarben {
   /// Bildschirm im alten Monitor-Logo; dunkle Flaechen.
   static const dunkelrot = Color(0xFF7F1D1D);
 
-  /// Grundton, aus dem Material 3 alle Farben ableitet (rosenweg-vm).
-  static const grundton = Color(0xFF8B1E3F);
+  /// Grundton, aus dem Material 3 alle Farben ableitet: das Logo-Rot
+  /// (Stefan 20.12.2026; vorher #8B1E3F mit `tonalSpot`, das ergab ein
+  /// fast violettes Altrosa #8E4958 statt Rot).
+  static const grundton = rot;
 
   /// Gut/gespeichert, Warnung — fuer Meldungen, gleich in hell und dunkel lesbar.
   static const gut = Color(0xFF2E7D32);
@@ -37,13 +39,14 @@ class RosenwegFarben {
 
 /// Thema fuer alle Rosenweg-Apps: Material 3, grosse Bedienelemente,
 /// Eingabefelder mit Rahmen (wie die Formulare im Portal). Grundton ist die
-/// Gruppenfarbe ([GruppenFarbe], Stefan 28.11.2026); `fidelity` haelt die
-/// Akzente nahe an Rot, Blau und Gruen statt sie zu entsaettigen.
+/// Gruppenfarbe ([GruppenFarbe], Stefan 28.11.2026), sonst das Logo-Rot;
+/// `fidelity` haelt die Akzente nahe an Rot, Blau und Gruen statt sie zu
+/// entsaettigen (hell: primary #AF101A, primaryContainer = Logo-Rot #D32F2F).
 ThemeData rosenwegThema(Brightness helligkeit, [RosenwegGruppe? gruppe]) {
   final farben = ColorScheme.fromSeed(
     seedColor: RosenwegFarben.fuer(gruppe),
     brightness: helligkeit,
-    dynamicSchemeVariant: gruppe == null ? DynamicSchemeVariant.tonalSpot : DynamicSchemeVariant.fidelity,
+    dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
   );
   return ThemeData(
     useMaterial3: true,

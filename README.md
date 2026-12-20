@@ -95,7 +95,7 @@ Mehr: [docs/bedienung.md](docs/bedienung.md), [docs/ueber-und-einstellungen.md](
 | Haus | `HausErkennung().imHaus()` – TXT der lokalen TLD `location.`; nur Hinweis, nie Sicherheit |
 | Ablauf | `RosenwegSitzung` (`zugang` für eigene Dienste), `rosenwegStarten`, `RosenwegRahmen`, `AnmeldeTor` |
 | Updates | `RosenwegAktualisierung`, `AktualisierungsLeiste`, `RosenwegStation.erkannt` |
-| Aussehen | `rosenwegThema`, `RosenwegFarben` (Rot `#D32F2F`, Grundton `#8B1E3F`), deutsche Texte (de-CH); optional `RosenwegDarstellung` (Thema, schwarz, Sprache, Schriftfaktor, zur Laufzeit) und `huelle:` um die App ([docs/darstellung.md](docs/darstellung.md)) |
+| Aussehen | `rosenwegThema`, `RosenwegFarben` (Rot `#D32F2F` = Grundton), deutsche Texte (de-CH); optional `RosenwegDarstellung` (Thema, schwarz, Sprache, Schriftfaktor, zur Laufzeit) und `huelle:` um die App ([docs/darstellung.md](docs/darstellung.md)) |
 | Gerüst | `RosenwegGeruest` (Handy: Navigation unten; ab 840 px Seitenleiste links, Inhalt mittig begrenzt), `RosenwegSpalten` (zwei Spalten am Desktop), `RosenwegInhalt` (max. Breite), `Fensterklasse` (kompakt/mittel/breit/sehrBreit) |
 | Bausteine | `AnmeldeSchirm`, `FehlerAnzeige`, `LadeAnzeige`, `Abschnitt`, `Hinweis`, `zeigeMeldung`, `frage`, `zeigeUeber`, `RosenwegLogo` |
 | Über und Einstellungen | `KontoMenue`/`KontoMenuePunkt`, `zeigeEinstellungen`, `RosenwegEinstellungenSeite`, `EinstellungsAbschnitt`, `EinstellungsSchalter`, `EinstellungsAuswahl`, `EinstellungsLink`, `EinstellungsWert`, `RosenwegUeberSeite` ([docs/ueber-und-einstellungen.md](docs/ueber-und-einstellungen.md)) |

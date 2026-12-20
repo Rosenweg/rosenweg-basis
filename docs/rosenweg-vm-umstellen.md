@@ -14,7 +14,7 @@ rosenweg-vm ist nicht geändert worden. Was ein Umbau dort hiesse:
 | `lib/app_zustand.dart` (Phasen) | `RosenwegSitzung` + `AnmeldeTor` | vm hat zusätzliche Phasen (`tunnel`, `liste`); entweder `AnmeldeTor` + eigener Zustand danach (Phase `bereit` = Tunnel aufbauen), oder AppZustand behält seine Phasen und nutzt nur `RosenwegKonto`. Empfehlung: erstes. |
 | `main.dart` (Fehlerfang, Lebenslauf) | `rosenwegStarten` | Fehlerfang aus der Basis; das Abmelden des Tunnels beim Schliessen (`AppLifecycleListener`) bleibt in vm. `RwTunnel.absturzdatei` vor `runApp` — dafür bräuchte `rosenwegStarten` einen Haken (`vorStart`), noch nicht vorhanden. |
 | `oberflaeche/start_seite.dart` (Anmeldeknopf, Fehler) | `AnmeldeSchirm`, `FehlerAnzeige`, `zeigeUeber` | Texte angleichen; „Über“ mit GPL aus der Basis. |
-| `ThemeData(colorSchemeSeed: 0xFF8B1E3F)` | `rosenwegThema` | gleicher Grundton. |
+| `ThemeData(colorSchemeSeed: 0xFF8B1E3F)` | `rosenwegThema` | Grundton seit 0.20.1 Logo-Rot `#D32F2F` (vorher `#8B1E3F`). |
 | `assets/logo/` (A2, nur Turm) | `logos/rosenweg-vm/` | Dateien übernehmen (SVG, PNG, `android-res/`), `assets/logo/erzeugen.sh` und `linux/paket/bauen.sh` auf die drei Stufen (`-winzig` ≤ 40 px, `-klein` ≤ 108 px) umstellen; macOS/iOS/Windows-Icons aus `-macos`/`-vollflaeche`. |
 | Android `MainActivity.kt` (Kanal netz) | Plugin | Kanal entfernen. |
 | `pubspec.yaml` | | `rosenweg_basis` (git, Tag) statt `crypto`, `url_launcher`, `flutter_secure_storage` direkt. |
