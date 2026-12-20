@@ -26,3 +26,4 @@ keyboard-rosenweg|rosenweg-tastatur|Rosenweg Tastatur|tastatur|fossify|bewohner
 rosenweg-karten|rosenweg-karten|Rosenweg Karten|karten|kotlin|technik
 android-sip-rosenweg|rosenweg-geraet|Rosenweg Gerät|geraet|kotlin|technik
 rosenweg-tv-kiosk|rosenweg-kiosk|Rosenweg Kiosk|fernseher|kotlin|technik
+rosenweg-browser|rosenweg-browser|Rosenweg Browser|browser|kotlin|bewohner
