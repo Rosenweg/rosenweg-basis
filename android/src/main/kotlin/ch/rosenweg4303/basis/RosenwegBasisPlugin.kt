@@ -221,6 +221,8 @@ class RosenwegBasisPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 "name" to RosenwegAnmeldung.name(c),
                 "email" to RosenwegAnmeldung.email(c),
                 "mitKarte" to RosenwegAnmeldung.mitKarte(c),
+                // Welle 4: Anmeldung kommt von der Begleit-App (kein eigenes Abmelden)
+                "ueberBegleitApp" to RosenwegAnmeldung.ueberBegleitApp(c),
             ))
             "anmeldeSchirm" -> {
                 val a = aktivitaet?.activity ?: return result.error("keine_aktivitaet", "App nicht im Vordergrund", null)
@@ -251,6 +253,8 @@ class RosenwegBasisPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 result.success(null)
             }
             "abmelden" -> {
+                // Ueber die Begleit-App angemeldet: nur eine eigene (alte) Anmeldung verwerfen,
+                // die der Begleit-App bleibt (Abmelden dort)
                 RosenwegAnmeldung.abmelden(c)
                 result.success(null)
             }

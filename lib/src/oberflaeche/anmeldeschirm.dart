@@ -638,6 +638,8 @@ class AnmeldungKarte extends StatelessWidget {
             AnmeldeArt.karte || AnmeldeArt.qr || AnmeldeArt.handy =>
               'Gilt nur für ${sitzung.app.name} auf diesem Gerät. Alle Geräte siehst und beendest du im Portal unter Profil → App-Anmeldungen.',
             AnmeldeArt.konto => 'Gilt nur für ${sitzung.app.name}. Andere Rosenweg-Apps melden sich selbst an.',
+            AnmeldeArt.begleitApp =>
+              'Angemeldet über Rosenweg Anmeldung – für alle Rosenweg-Apps auf diesem Handy. Abmelden geht in der App „Rosenweg Anmeldung“.',
             AnmeldeArt.keine => 'Nicht angemeldet.',
           };
           return Abschnitt(
@@ -654,7 +656,7 @@ class AnmeldungKarte extends StatelessWidget {
                 ),
               const SizedBox(height: 6),
               Text(erklaerung, style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
-              if (st.angemeldet && st.art != AnmeldeArt.geteiltesTelefon) ...[
+              if (st.angemeldet && st.art != AnmeldeArt.geteiltesTelefon && st.art != AnmeldeArt.begleitApp) ...[
                 const SizedBox(height: 12),
                 Align(
                   alignment: Alignment.centerLeft,

@@ -157,7 +157,9 @@ class KontoMenue extends StatelessWidget {
               for (final (i, p) in punkte.indexed) punkt(i, p.titel, p.symbol),
               const PopupMenuDivider(),
               punkt(_ueber, 'Über ${sitzung.app.name}', Icons.info_outline, key: const Key('konto-ueber')),
-              if (!sitzung.geteiltesTelefon) punkt(_abmelden, 'Abmelden', Icons.logout, key: const Key('konto-abmelden')),
+              // Nicht am geteilten Telefon und nicht ueber die Begleit-App (Abmelden dort)
+              if (!sitzung.geteiltesTelefon && sitzung.stand.art != AnmeldeArt.begleitApp)
+                punkt(_abmelden, 'Abmelden', Icons.logout, key: const Key('konto-abmelden')),
             ],
             child: kompakt
                 ? const Padding(padding: EdgeInsets.all(12), child: Icon(Icons.account_circle_outlined))

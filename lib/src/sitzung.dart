@@ -208,7 +208,12 @@ class RosenwegSitzung extends ChangeNotifier {
     if (phase != Phase.bereit) return const Anmeldestand(art: AnmeldeArt.keine);
     final a = android;
     if (a != null) {
-      return Anmeldestand(art: a.mitKarte ? AnmeldeArt.karte : AnmeldeArt.konto, name: a.name, email: a.email);
+      final art = a.ueberBegleitApp
+          ? AnmeldeArt.begleitApp
+          : a.mitKarte
+              ? AnmeldeArt.karte
+              : AnmeldeArt.konto;
+      return Anmeldestand(art: art, name: a.name, email: a.email);
     }
     final w = web;
     if (w != null) return Anmeldestand(art: AnmeldeArt.konto, name: w.name, email: w.email);
@@ -295,7 +300,9 @@ class RosenwegSitzung extends ChangeNotifier {
       if (await _geraetDa()) {
         geteiltesTelefon = true;
         api = _apiFuer(_geraetTransport = GeraetTransport(app.kennung, personGewechselt: personGewechselt));
-        _personAbo ??= (_personWechsel ?? GeraetPerson.wechsel).listen((_) => personGewechselt());
+        _personAbo ??= (_personWechsel ?? GeraetPerson.wechsel)
+            .where((e) => !e.startsWith('begleit_'))
+            .listen((_) => personGewechselt());
         _setzen(Phase.bereit);
         return;
       }
@@ -313,6 +320,10 @@ class RosenwegSitzung extends ChangeNotifier {
       }
       final a = android;
       if (a != null) {
+        // Welle 4: An-/Abmelden in der Begleit-App Rosenweg Anmeldung
+        _personAbo ??= (_personWechsel ?? GeraetPerson.wechsel)
+            .where((e) => e.startsWith('begleit_'))
+            .listen(_begleitGewechselt);
         // Wie die Kotlin-Apps (RosenwegAnmeldeSchirm.zeigenFallsNoetig): gleich den Schirm zeigen
         if (await a.angemeldet) {
           _setzen(Phase.bereit);
@@ -466,6 +477,8 @@ class RosenwegSitzung extends ChangeNotifier {
 
   Future<void> abmelden() async {
     if (geteiltesTelefon) return;
+    // Ueber die Begleit-App angemeldet: abmelden geht nur dort (die App zeigt keinen Knopf)
+    if (stand.art == AnmeldeArt.begleitApp) return;
     if (_transport != null) {
       // Vorfuehrung/Tests: nie die echte Anmeldung des Geraets anfassen
       await _vorAbmeldenAusfuehren();
@@ -504,6 +517,39 @@ class RosenwegSitzung extends ChangeNotifier {
     // Zuerst alles der vorigen Person weg (Hintergrund-Aufgabe, Erinnerungen, Benachrichtigungen),
     // dann baut sich die App fuer die neue Person neu auf und meldet ihre Aufgaben wieder an.
     _personAufraeumen().whenComplete(() => personStand.value++);
+  }
+
+  /// Private Handys (Welle 4): in der Begleit-App Rosenweg Anmeldung hat sich
+  /// jemand an- oder abgemeldet. Andere Person oder abgemeldet: alles der
+  /// vorigen Person weg (wie am geteilten Telefon), dann neu aufbauen bzw.
+  /// zum Anmeldeschirm. Eine eigene Anmeldung der App gilt danach weiter.
+  Future<void> _begleitGewechselt(String ereignis) async {
+    final a = android;
+    if (a == null || geteiltesTelefon || _transport != null) return;
+    final vorher = phase == Phase.bereit ? a.email : null;
+    Protokoll.schreiben('Rosenweg Anmeldung: $ereignis');
+    try {
+      final an = await a.angemeldet;
+      if (an) {
+        if (vorher != null && a.email != vorher) {
+          await _personAufraeumen();
+          personStand.value++;
+        }
+        _setzen(Phase.bereit);
+        return;
+      }
+      if (vorher != null) {
+        await _personAufraeumen();
+        personStand.value++;
+      }
+      if (ohneAnmeldungNutzbar) {
+        _setzen(Phase.abgemeldet);
+      } else {
+        await anmelden();
+      }
+    } catch (e) {
+      _fehler(e);
+    }
   }
 
   /// Jeder Schritt allein abgesichert und mit Frist: ohne Plattform-Plugin (Tests, Desktop)
@@ -609,6 +655,7 @@ enum AnmeldeArt {
   karte('Rosenweg-Karte'),
   qr('Anmelde-QR aus dem Portal'),
   handy('Mit dem Handy bestätigt'),
+  begleitApp('Über Rosenweg Anmeldung'),
   geteiltesTelefon('Geteiltes Rosenweg-Telefon');
 
   const AnmeldeArt(this.text);

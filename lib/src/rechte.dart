@@ -211,7 +211,7 @@ class RosenwegRechte extends ChangeNotifier {
     switch (art) {
       case AnmeldeArt.keine:
         return Anmeldestufe.keine;
-      case AnmeldeArt.karte || AnmeldeArt.qr || AnmeldeArt.handy || AnmeldeArt.geteiltesTelefon:
+      case AnmeldeArt.karte || AnmeldeArt.qr || AnmeldeArt.handy || AnmeldeArt.geteiltesTelefon || AnmeldeArt.begleitApp:
         return Anmeldestufe.karte;
       case AnmeldeArt.konto || AnmeldeArt.kerberos:
         final b = s.bestaetigtUm;

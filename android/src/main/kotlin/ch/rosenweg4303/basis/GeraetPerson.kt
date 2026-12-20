@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
+import ch.rosenweg4303.cloud.BegleitApp
 import io.flutter.plugin.common.EventChannel
 
 /**
@@ -17,10 +18,15 @@ import io.flutter.plugin.common.EventChannel
  * Rosenweg Geraet selbst — keine fremde App kann die App so neu laden lassen.
  *
  * Richtung Dart: EventChannel [KANAL], Ereignis "angemeldet" oder "abgemeldet".
+ *
+ * Private Handys (Welle 4): An-/Abmelden in der Begleit-App Rosenweg Anmeldung kommt ueber
+ * denselben Kanal als "begleit_angemeldet" / "begleit_abgemeldet" (commons BegleitApp.beobachten,
+ * Absender braucht ch.rosenweg4303.permission.ANMELDUNG).
  * Der Empfaenger lebt nur, solange Dart zuhoert (die App laeuft).
  */
 internal class GeraetPerson(private val kontext: Context) : EventChannel.StreamHandler {
     private var empfaenger: BroadcastReceiver? = null
+    private var begleitAus: (() -> Unit)? = null
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
         onCancel(null)
@@ -45,9 +51,14 @@ internal class GeraetPerson(private val kontext: Context) : EventChannel.StreamH
             kontext.registerReceiver(e, f, ANLAGE, null)
         }
         empfaenger = e
+        begleitAus = BegleitApp.beobachten(kontext) { an ->
+            events.success(if (an) "begleit_angemeldet" else "begleit_abgemeldet")
+        }
     }
 
     override fun onCancel(arguments: Any?) {
+        begleitAus?.invoke()
+        begleitAus = null
         val e = empfaenger ?: return
         empfaenger = null
         try {
