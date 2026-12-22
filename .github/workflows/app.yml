@@ -42,14 +42,16 @@
 #             ANDROID_KEYSTORE_BASE64/-PASSWORD, ANDROID_KEY_ALIAS/-PASSWORD;
 #             nur bei Push auf main oder Tag v*, sonst Debug-Signatur und kein
 #             Release)
-#   vorab     kein Job, ein Schalter (vorab: true, nur bei workflow_dispatch = von Hand):
-#             Vorab-Bau zum Testen vor dem Release. Nur der Job android laeuft und signiert
-#             mit dem Rosenweg-Schluessel; die APK <app>-<version>-vorab-<commit>.apk liegt
-#             3 Tage als Artefakt <app>-vorab-android. Kein Release, kein Tag, kein /apps,
-#             kein Play, keine anderen Plattformen (analyze/test laufen im Pull Request).
-#             Sie laesst sich ueber die installierte App installieren (gleiche Signatur);
-#             das spaetere Release derselben Version geht wieder darueber. Der Aufrufer
-#             muss vorab und die ANDROID_*-Secrets weiterreichen (siehe Beispiel unten).
+#   vorab_signieren  nur mit vorab: true und nur bei workflow_dispatch (von Hand): Vorab-Bau zum
+#             Testen vor dem Release, an jedem Zweig. Der Job android baut dann OHNE Schluessel
+#             (Debug-Signatur, wie im Pull Request); dieser Job holt nur die fertige APK, prueft
+#             Paketname und Version und signiert sie mit dem Rosenweg-Schluessel neu (apksigner).
+#             Er checkt nichts aus und fuehrt keinen Code des Zweigs aus - der Schluessel kommt
+#             nie in einen Job, in dem Gradle/Flutter des Zweigs laufen. Ergebnis:
+#             <app>-<version>-vorab-<commit>.apk, 3 Tage als Artefakt <app>-vorab-android.
+#             Kein Release, kein Tag, kein /apps, kein Play, keine anderen Plattformen
+#             (analyze/test laufen im Pull Request). Die APK laesst sich ueber die installierte
+#             App installieren; das spaetere Release derselben Version geht wieder darueber.
 #   play      nur mit play: true und beim Release: der Job android baut zusaetzlich ein AAB
 #             ohne Rosenweg Updater (Gradle rosenwegPlay, Dart ROSENWEG_PLAY), der Job play
 #             laedt es mit PLAY_DIENSTKONTO_JSON in die Spur play_spur (Status play_status).
@@ -165,7 +167,7 @@ on:
         type: boolean
         default: false
       vorab:
-        description: Vorab-Bau zum Testen (nur von Hand gestartet) - nur Android, mit dem Rosenweg-Schluessel signiert, APK nur als Artefakt (3 Tage); kein Release, kein /apps
+        description: Vorab-Bau zum Testen (nur von Hand gestartet) - nur Android; die APK wird in einem eigenen Job mit dem Rosenweg-Schluessel signiert und liegt 3 Tage als Artefakt. Kein Release, kein /apps
         type: boolean
         default: false
       basis_lokal:
@@ -245,9 +247,8 @@ env:
   # (Release-Warteschlange: auch der vom Runner-Waechter gestartete workflow_dispatch am Zweig main
   # mit veroeffentlichen=true signiert; Push auf main nur ohne Warteschlange, siehe QUEUE unten.)
   SIGNIEREN: ${{ (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))) || (github.event_name == 'workflow_dispatch' && inputs.veroeffentlichen && github.ref == 'refs/heads/main') }}
-  # Vorab-Bau: nur ein von Hand gestarteter Lauf (workflow_dispatch) mit vorab=true, an jedem Zweig. Er signiert
-  # die APK wie ein Release, legt sie aber nur als Artefakt ab: Release, /apps, Play und alle anderen Plattformen
-  # bleiben aus (los ist dann immer false). Nie durch pull_request, push oder einen Zeitplan.
+  # Vorab-Bau: nur ein von Hand gestarteter Lauf (workflow_dispatch) mit vorab=true. Nie ein Release (los bleibt
+  # false); signiert wird im eigenen Job vorab_signieren, nicht im Bau.
   VORAB: ${{ github.event_name == 'workflow_dispatch' && inputs.vorab }}
   # Oeffentliches Repo: Windows, macOS und iOS immer bauen (Minuten gratis).
   OEFFENTLICH: ${{ github.event.repository.private == false }}
@@ -351,10 +352,10 @@ jobs:
           # im Repo Rosenweg/Website).
           QUEUE: ${{ vars.RELEASE_WARTESCHLANGE }}
           # nur ob sie da sind; die Werte selbst braucht erst der Android-Job
-          KS_B64: ${{ (env.SIGNIEREN == 'true' || env.VORAB == 'true') && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
-          KS_PASS: ${{ (env.SIGNIEREN == 'true' || env.VORAB == 'true') && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
-          KEY_ALIAS: ${{ (env.SIGNIEREN == 'true' || env.VORAB == 'true') && secrets.ANDROID_KEY_ALIAS || '' }}
-          KEY_PASS: ${{ (env.SIGNIEREN == 'true' || env.VORAB == 'true') && secrets.ANDROID_KEY_PASSWORD || '' }}
+          KS_B64: ${{ env.SIGNIEREN == 'true' && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
+          KS_PASS: ${{ env.SIGNIEREN == 'true' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          KEY_ALIAS: ${{ env.SIGNIEREN == 'true' && secrets.ANDROID_KEY_ALIAS || '' }}
+          KEY_PASS: ${{ env.SIGNIEREN == 'true' && secrets.ANDROID_KEY_PASSWORD || '' }}
         run: |
           set -euo pipefail
           cd "$ORDNER"
@@ -367,14 +368,11 @@ jobs:
           los=false
           vorab=false
           if [ "$VORAB" = true ]; then
-            # Vorab-Bau: nie ein Release (los bleibt false), dafuer muss der Schluessel da sein
+            # Vorab-Bau: nie ein Release (los bleibt false)
             [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || { echo "::error::vorab nur von Hand (workflow_dispatch)"; exit 1; }
             [[ " $PLATTFORMEN " == *" android "* ]] || { echo "::error::vorab baut nur Android, die App hat kein android in plattformen"; exit 1; }
-            if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASS" ]; then
-              echo "::error::vorab: Signier-Secrets (ANDROID_*) fehlen - der Aufrufer muss sie fuer workflow_dispatch mit vorab weiterreichen."; exit 1
-            fi
             vorab=true
-            echo "::notice::Vorab-Bau $version ($GITHUB_REF_NAME): nur Android, Rosenweg-Signatur, APK nur als Artefakt. Kein Release, kein /apps."
+            echo "::notice::Vorab-Bau $version ($GITHUB_REF_NAME): nur Android; signiert wird im Job vorab_signieren. Kein Release, kein /apps."
           elif [ "$VEROEFFENTLICHEN" = true ] && [ "$QUEUE" = true ] && [ "$GITHUB_EVENT_NAME" = push ]; then
             echo "::notice::Release-Warteschlange: ein Release fuer $tag wird nicht hier, sondern vom Runner-Waechter gestartet, sobald er an der Reihe ist (nur Pruefung)."
           elif [ "$VEROEFFENTLICHEN" = true ] && [ "$SIGNIEREN" != true ]; then
@@ -925,10 +923,10 @@ jobs:
 
       - *paket_proxy
 
-      # Nur beim Release (Job version: los) oder beim Vorab-Bau (vorab, nur von Hand); sonst immer Debug-Signatur
+      # Nur beim Release (Job version: los); sonst immer Debug-Signatur
       # (Pull Request, Push ohne neue Version), die Secrets kommen dann gar nicht in den Job.
-      - name: Signierschluessel (nur beim Release oder Vorab-Bau)
-        if: needs.version.outputs.los == 'true' || needs.version.outputs.vorab == 'true'
+      - name: Signierschluessel (nur beim Release)
+        if: needs.version.outputs.los == 'true'
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
@@ -942,22 +940,19 @@ jobs:
 
       - name: APK bauen und pruefen
         env:
-          SIGNING_STORE_PASSWORD: ${{ (needs.version.outputs.los == 'true' || needs.version.outputs.vorab == 'true') && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
-          SIGNING_KEY_ALIAS: ${{ (needs.version.outputs.los == 'true' || needs.version.outputs.vorab == 'true') && secrets.ANDROID_KEY_ALIAS || '' }}
-          SIGNING_KEY_PASSWORD: ${{ (needs.version.outputs.los == 'true' || needs.version.outputs.vorab == 'true') && secrets.ANDROID_KEY_PASSWORD || '' }}
+          SIGNING_STORE_PASSWORD: ${{ needs.version.outputs.los == 'true' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          SIGNING_KEY_ALIAS: ${{ needs.version.outputs.los == 'true' && secrets.ANDROID_KEY_ALIAS || '' }}
+          SIGNING_KEY_PASSWORD: ${{ needs.version.outputs.los == 'true' && secrets.ANDROID_KEY_PASSWORD || '' }}
           # rosenweg_basis android/build.gradle.kts holt commons-rosenweg aus GitHub
           # Packages; Maven dort verlangt auch fuer oeffentliche Pakete eine Anmeldung.
           GITHUB_TOKEN: ${{ github.token }}
           PAKET: ${{ inputs.paket }}
           SOLL: ${{ inputs.signatur_sha256 }}
           VERSION: ${{ needs.version.outputs.version }}
-          IST_VORAB: ${{ needs.version.outputs.vorab }}
         run: |
           set -euo pipefail
           eval "$LEBENSZEICHEN"
           cd "$ORDNER"
-          # Vorab-Bau ohne Schluessel waere nur eine Debug-APK unter falschem Namen
-          if [ "$IST_VORAB" = true ] && [ -z "${SIGNING_STORE_FILE:-}" ]; then echo "::error::Vorab-Bau ohne Rosenweg-Signierschluessel"; exit 1; fi
           flutter config --no-analytics >/dev/null
           $PUB_GET
           mit_lebenszeichen flutter build apk --release
@@ -972,8 +967,7 @@ jobs:
             ist=$("$bt/apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 | tr -d ':' | tr 'A-F' 'a-f')
             soll=$(printf '%s' "$SOLL" | tr -d ': ' | tr 'A-F' 'a-f')
             [ "$ist" = "$soll" ] || { echo "::error::Signatur passt nicht zum Rosenweg-Schluessel (SHA-256 $ist)"; exit 1; }
-            # Vorab-Bau: am Namen erkennbar, damit ihn niemand fuer ein Release haelt oder hochlaedt
-            if [ "$IST_VORAB" = true ]; then name="$APP-$VERSION-vorab-${GITHUB_SHA::7}.apk"; else name="$APP-$VERSION.apk"; fi
+            name="$APP-$VERSION.apk"
           else
             name="$APP-$VERSION-debug-signiert.apk"
           fi
@@ -1015,7 +1009,7 @@ jobs:
           (cd ausgabe && sha256sum ./*.aab)
 
       - name: Schluessel entfernen
-        if: always() && (needs.version.outputs.los == 'true' || needs.version.outputs.vorab == 'true')
+        if: always() && needs.version.outputs.los == 'true'
         run: rm -f "$RUNNER_TEMP/rosenweg.jks"
 
       - uses: actions/upload-artifact@v7
@@ -1026,14 +1020,14 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      # Vorab-Bau: eigener Name, kurze Aufbewahrung. Sonst geschieht mit der Datei nichts.
+      # Vorab-Bau: die (debug-signierte) APK nur als Eingang fuer den Job vorab_signieren
       - uses: actions/upload-artifact@v7
         if: needs.version.outputs.vorab == 'true'
         with:
-          name: ${{ inputs.app }}-vorab-android
-          path: ${{ inputs.ordner }}/ausgabe/*-vorab-*.apk
+          name: ${{ inputs.app }}-vorab-roh
+          path: ${{ inputs.ordner }}/ausgabe/*.apk
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 1
 
       # AAB fuer den Job play (und fuer den ersten Upload von Hand in der Play-Konsole)
       - uses: actions/upload-artifact@v7
@@ -1043,6 +1037,71 @@ jobs:
           path: ${{ inputs.ordner }}/ausgabe/*.aab
           if-no-files-found: error
           retention-days: 30
+
+  # Vorab-Bau signieren (vorab: true, nur workflow_dispatch). Bewusst getrennt vom Bau: hier laeuft KEIN Code
+  # des Zweigs (kein checkout, kein Gradle, kein Flutter) - nur apksigner aus dem Debian-Paket ueber die fertige
+  # APK. So kommt der Rosenweg-Schluessel nie in einen Job, den ein Zweig steuern kann. Immer auf einem
+  # GitHub-Runner (frische Maschine), nicht auf den eigenen.
+  vorab_signieren:
+    needs: [version, android]
+    if: ${{ needs.version.outputs.vorab == 'true' && github.event_name == 'workflow_dispatch' && inputs.vorab && needs.android.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ inputs.app }}-vorab-roh
+          path: roh
+
+      - name: Werkzeug
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends apksigner aapt zipalign
+
+      - name: Pruefen, signieren, Signatur pruefen
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          PAKET: ${{ inputs.paket }}
+          SOLL: ${{ inputs.signatur_sha256 }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ANDROID_KEYSTORE_BASE64:-}" ] || [ -z "${KS_PASS:-}" ] || [ -z "${KEY_ALIAS:-}" ] || [ -z "${KEY_PASS:-}" ]; then
+            echo "::error::vorab: Signier-Secrets (ANDROID_*) fehlen - der Aufrufer muss sie fuer workflow_dispatch mit vorab weiterreichen."; exit 1
+          fi
+          mapfile -t apks < <(find roh -maxdepth 1 -name '*.apk')
+          [ "${#apks[@]}" = 1 ] || { echo "::error::erwartet genau eine APK, gefunden: ${#apks[@]}"; exit 1; }
+          badging=$(aapt dump badging "${apks[0]}" | head -n 1)
+          echo "$badging"
+          echo "$badging" | grep -q "name='$PAKET'" || { echo "::error::Paketname ist nicht $PAKET"; exit 1; }
+          echo "$badging" | grep -q "versionName='$VERSION'" || { echo "::error::versionName passt nicht zu $VERSION"; exit 1; }
+          mkdir ausgabe
+          ziel="ausgabe/$APP-$VERSION-vorab-${GITHUB_SHA::7}.apk"
+          zipalign -c 4 "${apks[0]}" || { echo "::error::APK ist nicht ausgerichtet (zipalign)"; exit 1; }
+          trap 'rm -f "$RUNNER_TEMP/rosenweg.jks"' EXIT
+          (umask 077; printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/rosenweg.jks")
+          apksigner sign --ks "$RUNNER_TEMP/rosenweg.jks" --ks-pass env:KS_PASS --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASS \
+            --out "$ziel" "${apks[0]}"
+          rm -f "$RUNNER_TEMP/rosenweg.jks" "$ziel.idsig"
+          ist=$(apksigner verify --print-certs "$ziel" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 | tr -d ':' | tr 'A-F' 'a-f')
+          soll=$(printf '%s' "$SOLL" | tr -d ': ' | tr 'A-F' 'a-f')
+          [ "$ist" = "$soll" ] || { echo "::error::Signatur passt nicht zum Rosenweg-Schluessel (SHA-256 $ist)"; exit 1; }
+          [ "$(apksigner verify --print-certs "$ziel" | grep -c 'certificate SHA-256 digest')" = 1 ] || { echo "::error::mehr als ein Unterzeichner"; exit 1; }
+          (cd ausgabe && sha256sum ./*.apk)
+          echo "::notice::Vorab-APK $(basename "$ziel") - Artefakt $APP-vorab-android, 3 Tage. Kein Release."
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.app }}-vorab-android
+          path: ausgabe/*.apk
+          if-no-files-found: error
+          retention-days: 3
 
   windows:
     needs: [version, wahl]
@@ -1329,7 +1388,7 @@ jobs:
           status: ${{ inputs.play_status }}
 
   gate:
-    needs: [version, wahl, linux, web, android, windows, macos, ios]
+    needs: [version, wahl, linux, web, android, vorab_signieren, windows, macos, ios]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
