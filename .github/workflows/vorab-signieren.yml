@@ -1,0 +1,201 @@
+# Vorab-Bau signieren - zweiter Teil des Vorab-Baus (erster Teil: app.yml mit vorab: true).
+#
+# Wozu getrennt: app.yml baut die APK aus dem Code eines beliebigen Zweigs (Gradle, Flutter, teils auf
+# eigenen Runnern). Dorthin gehen beim Vorab-Lauf KEINE Signier-Secrets. Dieser Workflow hier fuehrt
+# keinen Code des Zweigs aus: kein checkout, kein Gradle, kein Flutter. Er holt nur die fertige APK.
+#
+#   pruefen    OHNE Secrets: liest die APK mit aapt2/zipalign (Paketname, Version, versionCode, nicht
+#              debuggable, nicht testOnly, ausgerichtet) und gibt ihre SHA-256 weiter.
+#   signieren  als EINZIGER mit den vier ANDROID_*-Secrets: prueft die SHA-256, signiert mit apksigner neu
+#              und prueft das Zertifikat. Die APK wird hier nur von apksigner gelesen.
+#
+# Ergebnis: <app>-<version>-vorab-<commit>.apk, 3 Tage als Artefakt <app>-vorab-android. Kein Release,
+# kein Tag, kein /apps, kein Play. Die APK laesst sich ueber die installierte App installieren
+# (adb install -r); das spaetere Release derselben Version geht wieder darueber.
+#
+# Nur von Hand: laeuft nur bei workflow_dispatch (unten in beiden Jobs geprueft).
+#
+# Aufrufer (.github/workflows/app.yml der App), zusaetzlich zum Job "app":
+#
+#   on:
+#     workflow_dispatch:
+#       inputs:
+#         vorab: { description: Vorab-Bau zum Testen (nur Android, kein Release), type: boolean, default: false }
+#   jobs:
+#     app:
+#       uses: Rosenweg/rosenweg-basis/.github/workflows/app.yml@main
+#       with:
+#         ...
+#         vorab: ${{ github.event_name == 'workflow_dispatch' && inputs.vorab }}
+#       secrets: ...            # unveraendert - beim Vorab-Lauf leer
+#     vorab_signieren:
+#       needs: app
+#       if: github.event_name == 'workflow_dispatch' && inputs.vorab && needs.app.outputs.vorab == 'true'
+#       permissions: {}
+#       uses: Rosenweg/rosenweg-basis/.github/workflows/vorab-signieren.yml@main
+#       with:
+#         app: <wie oben>
+#         paket: <wie oben>
+#         version: ${{ needs.app.outputs.version }}
+#         baunummer: ${{ needs.app.outputs.baunummer }}
+#       secrets:
+#         ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+#         ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+#         ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+#         ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+#
+# Starten: gh workflow run app.yml --ref <zweig> -f vorab=true
+name: vorab-signieren
+
+on:
+  workflow_call:
+    inputs:
+      app:
+        description: Name wie Repo und Paket, z. B. rosenweg-telefonbuch
+        type: string
+        required: true
+      paket:
+        description: Kennung (applicationId), z. B. ch.rosenweg4303.telefonbuch
+        type: string
+        required: true
+      signatur_sha256:
+        description: Erwarteter SHA-256 des Signaturzertifikats (Rosenweg-Schluessel), wie in app.yml
+        type: string
+        default: 7b3bac26e82b6103546b96861dcf1bb89b3239424ff11fdf684975cf78c5a5ae
+      version:
+        description: Version x.y.z (Ausgabe version von app.yml)
+        type: string
+        required: true
+      baunummer:
+        description: Baunummer n aus x.y.z+n (Ausgabe baunummer von app.yml); der versionCode der APK darf nicht hoeher sein
+        type: string
+        required: true
+    secrets:
+      ANDROID_KEYSTORE_BASE64: { required: true }
+      ANDROID_KEYSTORE_PASSWORD: { required: true }
+      ANDROID_KEY_ALIAS: { required: true }
+      ANDROID_KEY_PASSWORD: { required: true }
+
+permissions: {}
+
+env:
+  APP: ${{ inputs.app }}
+  PAKET: ${{ inputs.paket }}
+  VERSION: ${{ inputs.version }}
+  BAUNUMMER: ${{ inputs.baunummer }}
+
+jobs:
+  # Ohne Secrets: hier lesen aapt2 und zipalign die APK des Zweigs.
+  pruefen:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    outputs:
+      sha256: ${{ steps.p.outputs.sha256 }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ${{ inputs.app }}-vorab-roh
+          path: roh
+
+      - name: APK pruefen
+        id: p
+        run: |
+          set -euo pipefail
+          [[ "$APP" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "::error::unerwarteter App-Name"; exit 1; }
+          [[ "$PAKET" =~ ^[a-z0-9_]+(\.[a-z0-9_]+)+$ ]] || { echo "::error::unerwarteter Paketname"; exit 1; }
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::unerwartete Version $VERSION"; exit 1; }
+          [[ "$BAUNUMMER" =~ ^[0-9]{1,9}$ ]] || { echo "::error::unerwartete Baunummer $BAUNUMMER"; exit 1; }
+          mapfile -t apks < <(find roh -maxdepth 1 -type f -name '*.apk')
+          [ "${#apks[@]}" = 1 ] || { echo "::error::erwartet genau eine APK, gefunden: ${#apks[@]}"; exit 1; }
+          apk=${apks[0]}
+          bt=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+          # ganze Ausgabe erst in die Variable (kein head in der Pipe: pipefail/SIGPIPE)
+          badging=$("$bt/aapt2" dump badging "$apk")
+          kopf=${badging%%$'\n'*}
+          echo "$kopf"
+          # exakt vergleichen (kein Teiltreffer, kein Muster)
+          ist_paket=$(printf '%s\n' "$kopf" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
+          ist_code=$(printf '%s\n' "$kopf" | sed -n "s/^package: name='[^']*' versionCode='\([^']*\)'.*/\1/p")
+          ist_version=$(printf '%s\n' "$kopf" | sed -n "s/^package: name='[^']*' versionCode='[^']*' versionName='\([^']*\)'.*/\1/p")
+          [ -n "$ist_paket" ] && [ "$ist_paket" = "$PAKET" ] || { echo "::error::Paketname ist nicht $PAKET"; exit 1; }
+          [ -n "$ist_version" ] && [ "$ist_version" = "$VERSION" ] || { echo "::error::versionName passt nicht zu $VERSION"; exit 1; }
+          # ein zu hoher versionCode wuerde nach dem Installieren jedes spaetere Release aussperren
+          [[ "$ist_code" =~ ^[0-9]{1,9}$ ]] && [ "$ist_code" -ge 1 ] && [ "$ist_code" -le "$BAUNUMMER" ] \
+            || { echo "::error::versionCode $ist_code ist nicht zwischen 1 und $BAUNUMMER"; exit 1; }
+          # ohne Pipe pruefen: mit pipefail liesse eine sehr lange Ausgabe (SIGPIPE) den Treffer sonst untergehen.
+          # aapt2 schreibt dafuer je eine eigene Zeile: "application-debuggable" bzw. "testOnly='-1'".
+          if grep -q '^application-debuggable' <<<"$badging"; then echo "::error::APK ist debuggable"; exit 1; fi
+          if grep -qi '^testOnly' <<<"$badging"; then echo "::error::APK ist testOnly"; exit 1; fi
+          "$bt/zipalign" -c 4 "$apk" || { echo "::error::APK ist nicht ausgerichtet (zipalign)"; exit 1; }
+          summe=$(sha256sum "$apk" | cut -d' ' -f1)
+          echo "sha256=$summe" >> "$GITHUB_OUTPUT"
+          echo "geprueft: $ist_paket $ist_version ($ist_code), sha256 $summe"
+
+  # Der einzige Job mit dem Schluessel. Kein Code des Zweigs, die APK liest hier nur apksigner.
+  signieren:
+    needs: pruefen
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ${{ inputs.app }}-vorab-roh
+          path: roh
+
+      # noch ohne Secrets: dieselbe Datei wie im Job pruefen?
+      - name: Ist es die gepruefte APK
+        env:
+          SUMME: ${{ needs.pruefen.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          mapfile -t apks < <(find roh -maxdepth 1 -type f -name '*.apk')
+          [ "${#apks[@]}" = 1 ] || { echo "::error::erwartet genau eine APK, gefunden: ${#apks[@]}"; exit 1; }
+          [[ "$SUMME" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::keine Pruefsumme aus dem Job pruefen"; exit 1; }
+          [ "$(sha256sum "${apks[0]}" | cut -d' ' -f1)" = "$SUMME" ] || { echo "::error::APK ist nicht die gepruefte"; exit 1; }
+          mkdir ein ausgabe
+          mv "${apks[0]}" ein/app.apk
+
+      - name: Signieren
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ANDROID_KEYSTORE_BASE64:-}" ] || [ -z "${KS_PASS:-}" ] || [ -z "${KEY_ALIAS:-}" ] || [ -z "${KEY_PASS:-}" ]; then
+            echo "::error::Signier-Secrets (ANDROID_*) fehlen."; exit 1
+          fi
+          bt=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+          trap 'rm -f "$RUNNER_TEMP/rosenweg.jks"' EXIT
+          (umask 077; printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/rosenweg.jks")
+          "$bt/apksigner" sign --ks "$RUNNER_TEMP/rosenweg.jks" --ks-pass env:KS_PASS --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASS \
+            --out "ausgabe/$APP-$VERSION-vorab-${GITHUB_SHA::7}.apk" ein/app.apk
+          rm -f "$RUNNER_TEMP/rosenweg.jks" ausgabe/*.idsig
+
+      # wieder ohne Secrets
+      - name: Signatur pruefen
+        env:
+          SOLL: ${{ inputs.signatur_sha256 }}
+        run: |
+          set -euo pipefail
+          bt=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+          ziel="ausgabe/$APP-$VERSION-vorab-${GITHUB_SHA::7}.apk"
+          zert=$("$bt/apksigner" verify --print-certs "$ziel")
+          [ "$(printf '%s\n' "$zert" | grep -c 'certificate SHA-256 digest')" = 1 ] || { echo "::error::nicht genau ein Unterzeichner"; exit 1; }
+          ist=$(printf '%s\n' "$zert" | sed -n 's/.*certificate SHA-256 digest: //p' | tr -d ':' | tr 'A-F' 'a-f')
+          soll=$(printf '%s' "$SOLL" | tr -d ': ' | tr 'A-F' 'a-f')
+          [ "$ist" = "$soll" ] || { echo "::error::Signatur passt nicht zum Rosenweg-Schluessel (SHA-256 $ist)"; exit 1; }
+          (cd ausgabe && sha256sum ./*.apk)
+          echo "::notice::Vorab-APK $(basename "$ziel") - Artefakt $APP-vorab-android, 3 Tage. Kein Release."
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ inputs.app }}-vorab-android
+          path: ausgabe/*.apk
+          if-no-files-found: error
+          retention-days: 3

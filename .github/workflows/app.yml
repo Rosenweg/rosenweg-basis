@@ -42,6 +42,13 @@
 #             ANDROID_KEYSTORE_BASE64/-PASSWORD, ANDROID_KEY_ALIAS/-PASSWORD;
 #             nur bei Push auf main oder Tag v*, sonst Debug-Signatur und kein
 #             Release)
+#   vorab     (Eingang, kein Job) nur bei workflow_dispatch (von Hand): Vorab-Bau zum Testen vor dem
+#             Release, an jedem Zweig. Dieser Workflow baut dann NUR Android und OHNE Schluessel
+#             (Debug-Signatur, wie im Pull Request) und legt die APK als Artefakt <app>-vorab-roh ab.
+#             Kein Release, kein Tag, kein /apps, kein Play. Signiert wird in einem EIGENEN Workflow,
+#             vorab-signieren.yml, den der Aufrufer als zweiten Job startet: nur der bekommt die
+#             ANDROID_*-Secrets. An diesen Workflow gehen beim Vorab-Lauf KEINE Signier-Secrets - der
+#             Runner, auf dem Gradle/Flutter des Zweigs laufen, bekommt den Schluessel so gar nie.
 #   play      nur mit play: true und beim Release: der Job android baut zusaetzlich ein AAB
 #             ohne Rosenweg Updater (Gradle rosenwegPlay, Dart ROSENWEG_PLAY), der Job play
 #             laedt es mit PLAY_DIENSTKONTO_JSON in die Spur play_spur (Status play_status).
@@ -106,6 +113,11 @@
 #       secrets:
 #         ANDROID_KEYSTORE_BASE64: ${{ github.event_name == 'push' && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
 #         ...
+# Vorab-Bau (optional): beim Aufrufer unter workflow_dispatch den Eingang "vorab" (boolean) anlegen,
+#   with: vorab: ${{ github.event_name == 'workflow_dispatch' && inputs.vorab }}
+# an diesen Workflow reichen (die secrets-Zeilen bleiben UNVERAENDERT - beim Vorab-Lauf also leer)
+# und einen zweiten Job anhaengen, siehe Kopf von vorab-signieren.yml.
+# Starten: gh workflow run app.yml --ref <zweig> -f vorab=true
 name: Rosenweg-App
 
 on:
@@ -149,6 +161,10 @@ on:
         default: false
       veroeffentlichen:
         description: Bei neuer Version Release anlegen und an /apps schicken (Push auf main)
+        type: boolean
+        default: false
+      vorab:
+        description: Vorab-Bau zum Testen (nur von Hand gestartet) - nur Android, ohne Schluessel; signiert wird im Workflow vorab-signieren.yml. Kein Release, kein /apps
         type: boolean
         default: false
       basis_lokal:
@@ -198,6 +214,16 @@ on:
         description: Web-Seite (Kennung aus /api/stations/<id>/apps), die die App auf den Stationen ersetzt; gesetzt = nach dem Release PR in os-stationen (leer = keiner)
         type: string
         default: ""
+    outputs:
+      version:
+        description: Version x.y.z aus pubspec.yaml
+        value: ${{ jobs.version.outputs.version }}
+      baunummer:
+        description: Baunummer n aus pubspec.yaml (version x.y.z+n), das ist der versionCode
+        value: ${{ jobs.version.outputs.baunummer }}
+      vorab:
+        description: true, wenn dieser Lauf ein Vorab-Bau war (die APK liegt dann als <app>-vorab-roh bereit)
+        value: ${{ jobs.version.outputs.vorab }}
     secrets:
       ANDROID_KEYSTORE_BASE64: { required: false }
       ANDROID_KEYSTORE_PASSWORD: { required: false }
@@ -228,6 +254,9 @@ env:
   # (Release-Warteschlange: auch der vom Runner-Waechter gestartete workflow_dispatch am Zweig main
   # mit veroeffentlichen=true signiert; Push auf main nur ohne Warteschlange, siehe QUEUE unten.)
   SIGNIEREN: ${{ (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))) || (github.event_name == 'workflow_dispatch' && inputs.veroeffentlichen && github.ref == 'refs/heads/main') }}
+  # Vorab-Bau: nur ein von Hand gestarteter Lauf (workflow_dispatch) mit vorab=true. Nie ein Release (los bleibt
+  # false); signiert wird nicht hier, sondern im Workflow vorab-signieren.yml.
+  VORAB: ${{ github.event_name == 'workflow_dispatch' && inputs.vorab }}
   # Oeffentliches Repo: Windows, macOS und iOS immer bauen (Minuten gratis).
   OEFFENTLICH: ${{ github.event.repository.private == false }}
   # Lebenszeichen fuer lange, stille Schritte (flutter build gibt minutenlang nichts aus):
@@ -287,6 +316,8 @@ jobs:
       version: ${{ steps.v.outputs.version }}
       tag: ${{ steps.v.outputs.tag }}
       los: ${{ steps.g.outputs.los }}
+      vorab: ${{ steps.v.outputs.vorab }}
+      baunummer: ${{ steps.v.outputs.baunummer }}
       linux: ${{ steps.g.outputs.linux }}
       android: ${{ steps.g.outputs.android }}
       windows: ${{ steps.g.outputs.windows }}
@@ -343,7 +374,14 @@ jobs:
           tag="v$version"
           echo "Version $zeile, Tag $tag"
           los=false
-          if [ "$VEROEFFENTLICHEN" = true ] && [ "$QUEUE" = true ] && [ "$GITHUB_EVENT_NAME" = push ]; then
+          vorab=false
+          if [ "$VORAB" = true ]; then
+            # Vorab-Bau: nie ein Release (los bleibt false)
+            [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || { echo "::error::vorab nur von Hand (workflow_dispatch)"; exit 1; }
+            [[ " $PLATTFORMEN " == *" android "* ]] || { echo "::error::vorab baut nur Android, die App hat kein android in plattformen"; exit 1; }
+            vorab=true
+            echo "::notice::Vorab-Bau $version ($GITHUB_REF_NAME): nur Android, ohne Schluessel; signiert wird in vorab-signieren.yml. Kein Release, kein /apps."
+          elif [ "$VEROEFFENTLICHEN" = true ] && [ "$QUEUE" = true ] && [ "$GITHUB_EVENT_NAME" = push ]; then
             echo "::notice::Release-Warteschlange: ein Release fuer $tag wird nicht hier, sondern vom Runner-Waechter gestartet, sobald er an der Reihe ist (nur Pruefung)."
           elif [ "$VEROEFFENTLICHEN" = true ] && [ "$SIGNIEREN" != true ]; then
             echo "::warning::veroeffentlichen nur bei Push auf main oder Tag v* (dieser Lauf: $GITHUB_EVENT_NAME $GITHUB_REF) - kein Release."
@@ -366,8 +404,10 @@ jobs:
           win=false; mac=false
           if [ "$los" = true ] || [ "$ALLE" = true ] || [ "$OEFFENTLICH" = true ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then win=true; fi
           if [ "$los" = true ] || [ "$ALLE" = true ] || [ "$MAC" = true ]; then mac=true; fi
+          # Vorab-Bau: nur Android
+          if [ "$vorab" = true ]; then PLATTFORMEN=android; WEB=false; fi
           {
-            echo "version=$version"; echo "tag=$tag"; echo "los=$los"
+            echo "version=$version"; echo "tag=$tag"; echo "los=$los"; echo "vorab=$vorab"; echo "baunummer=${zeile##*+}"
             # Web-Version: wie Linux (immer, wenn gewollt); Kurzname nur aus [a-z0-9-]
             kurz=${WEB_NAME:-${APP#rosenweg-}}
             [[ "$kurz" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "::error::web_name '$kurz': nur a-z, 0-9, -" >&2; exit 1; }
@@ -981,12 +1021,21 @@ jobs:
         run: rm -f "$RUNNER_TEMP/rosenweg.jks"
 
       - uses: actions/upload-artifact@v7
-        if: needs.version.outputs.artefakte == 'true'
+        if: needs.version.outputs.artefakte == 'true' && needs.version.outputs.vorab != 'true'
         with:
           name: ${{ inputs.app }}-android
           path: ${{ inputs.ordner }}/ausgabe/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      # Vorab-Bau: die (debug-signierte) APK nur als Eingang fuer den Workflow vorab-signieren.yml
+      - uses: actions/upload-artifact@v7
+        if: needs.version.outputs.vorab == 'true'
+        with:
+          name: ${{ inputs.app }}-vorab-roh
+          path: ${{ inputs.ordner }}/ausgabe/*.apk
+          if-no-files-found: error
+          retention-days: 1
 
       # AAB fuer den Job play (und fuer den ersten Upload von Hand in der Play-Konsole)
       - uses: actions/upload-artifact@v7
