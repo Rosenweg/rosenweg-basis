@@ -117,7 +117,7 @@ Der Baustein kennt **keine App-Logik**. Die App liefert:
 | `nachSenden` | Felder leeren |
 | `zurueckziehen` | optional; zieht zurück |
 
-Nach dem Senden lädt die Liste neu. Gedacht für Rosenweg Internet (VLAN,
+Nach dem Senden lädt die Liste neu. Gedacht für Rosenweg ISP (VLAN,
 Umleitung, Reverse-Proxy, Mail-Relay) und Rosenweg Profil (Adress- und
 Wohnungsänderung). Das Etikett gibt es auch einzeln: `AntragStatusEtikett`.
 
