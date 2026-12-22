@@ -124,8 +124,10 @@ jobs:
           # ein zu hoher versionCode wuerde nach dem Installieren jedes spaetere Release aussperren
           [[ "$ist_code" =~ ^[0-9]{1,9}$ ]] && [ "$ist_code" -ge 1 ] && [ "$ist_code" -le "$BAUNUMMER" ] \
             || { echo "::error::versionCode $ist_code ist nicht zwischen 1 und $BAUNUMMER"; exit 1; }
-          if printf '%s\n' "$badging" | grep -q '^application-debuggable'; then echo "::error::APK ist debuggable"; exit 1; fi
-          if printf '%s\n' "$badging" | grep -qi '^testOnly'; then echo "::error::APK ist testOnly"; exit 1; fi
+          # ohne Pipe pruefen: mit pipefail liesse eine sehr lange Ausgabe (SIGPIPE) den Treffer sonst untergehen.
+          # aapt2 schreibt dafuer je eine eigene Zeile: "application-debuggable" bzw. "testOnly='-1'".
+          if grep -q '^application-debuggable' <<<"$badging"; then echo "::error::APK ist debuggable"; exit 1; fi
+          if grep -qi '^testOnly' <<<"$badging"; then echo "::error::APK ist testOnly"; exit 1; fi
           "$bt/zipalign" -c 4 "$apk" || { echo "::error::APK ist nicht ausgerichtet (zipalign)"; exit 1; }
           summe=$(sha256sum "$apk" | cut -d' ' -f1)
           echo "sha256=$summe" >> "$GITHUB_OUTPUT"
