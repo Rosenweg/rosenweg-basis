@@ -25,7 +25,7 @@ rosenweg-vollmachten|Rosenweg Vollmachten|vollmachten|bewohner|vollmachten|verwa
 rosenweg-unterlagen|Rosenweg Unterlagen|unterlagen|bewohner|unterlagen|verwaltung
 rosenweg-projekte|Rosenweg Projekte|projekte|bewohner|projekte|verwaltung
 rosenweg-stweg|Rosenweg STWEG|stweg|bewohner|stweg|verwaltung,technik
-rosenweg-internet|Rosenweg Internet|internet|bewohner|internet
+rosenweg-internet|Rosenweg ISP|internet|bewohner|internet
 rosenweg-tv|Rosenweg TV|tv|bewohner|tv
 rosenweg-anlagen|Rosenweg Anlagen|anlagen|bewohner|anlagen
 rosenweg-mailfreigabe|Rosenweg Mail-Freigabe|mail-freigabe|verwaltung|mailfreigabe|technik
