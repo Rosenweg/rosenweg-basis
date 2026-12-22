@@ -36,7 +36,6 @@
 #       with:
 #         app: <wie oben>
 #         paket: <wie oben>
-#         signatur_sha256: <wie oben>
 #         version: ${{ needs.app.outputs.version }}
 #         baunummer: ${{ needs.app.outputs.baunummer }}
 #       secrets:
@@ -60,9 +59,9 @@ on:
         type: string
         required: true
       signatur_sha256:
-        description: SHA-256 des Rosenweg-Signierzertifikats
+        description: Erwarteter SHA-256 des Signaturzertifikats (Rosenweg-Schluessel), wie in app.yml
         type: string
-        required: true
+        default: 7b3bac26e82b6103546b96861dcf1bb89b3239424ff11fdf684975cf78c5a5ae
       version:
         description: Version x.y.z (Ausgabe version von app.yml)
         type: string
