@@ -101,6 +101,25 @@ class PushStand {
   String toString() => 'PushStand($text, fcmOk: $fcmOk)';
 }
 
+/// Einwilligung in die eigene Verbindung (nur Fassung aus Google Play, Android).
+enum PushEinwilligung {
+  /// Noch nicht gefragt: die eigene Verbindung startet nicht.
+  offen,
+
+  /// Erlaubt: eigene Verbindung, solange FCM nicht geht – danach wieder aus.
+  ja,
+
+  /// Abgelehnt: nie eine eigene Verbindung; ohne FCM bleibt die Abfrage alle 15 Minuten.
+  nein,
+}
+
+/// Stand aus Kotlin (`stand`: `einwilligungNoetig`, `einwilligung` = "ja" | "nein" | null).
+/// null: hier braucht es keine Einwilligung.
+PushEinwilligung? einwilligungAusKotlin(Map<Object?, Object?> m) {
+  if (m['einwilligungNoetig'] != true) return null;
+  return switch (m['einwilligung']) { 'ja' => PushEinwilligung.ja, 'nein' => PushEinwilligung.nein, _ => PushEinwilligung.offen };
+}
+
 /// Antwort des Servers auf das Anmelden des Tokens → FCM geht (true), geht
 /// nicht (false) oder unbekannt (null: Netz weg, Server nicht erreichbar,
 /// Anmeldung abgelaufen – der bisherige Stand bleibt). Wie der Messenger
@@ -233,7 +252,10 @@ class RosenwegPush {
       'app': s.app.kennung,
       'api': s.app.konfig.api,
       'geteilt': s.geteiltesTelefon,
+      // Fassung aus Google Play: eigene Verbindung nur mit Einwilligung (siehe [einwilligung])
+      if (einwilligungNoetig) 'einwilligungNoetig': true,
     });
+    if (einwilligungNoetig) await standAbfragen();
     if (!fcmMoeglich) return;
     if (!await _fb.bereit()) {
       Protokoll.schreiben('Push: Firebase nicht eingerichtet (google-services.json?) - eigene Verbindung');
@@ -312,6 +334,25 @@ class RosenwegPush {
     await _rufen('nachricht', {'daten': daten.map((k, v) => MapEntry(k, v?.toString()))});
   }
 
+  /// Braucht die eigene Verbindung hier eine Einwilligung? Nur die Fassung aus Google Play
+  /// auf Android (Entscheid Stefan 22.12.2026); die APK-Fassung wechselt weiter von selbst.
+  static bool get einwilligungNoetig => (einwilligungNoetigFuerTests ?? rosenwegPlayBuild) && _android;
+
+  @visibleForTesting
+  static bool? einwilligungNoetigFuerTests;
+
+  /// Antwort auf die Frage „eigene Verbindung, wenn Google ausfällt?“: null, solange sie hier
+  /// nicht noetig oder der Stand noch nicht gelesen ist; sonst offen, ja oder nein.
+  static final einwilligung = ValueNotifier<PushEinwilligung?>(null);
+
+  /// Antwort speichern (Frage beim ersten Start oder Schalter in den Einstellungen). Bei Nein
+  /// startet die eigene Verbindung nie; bei Ja nur, solange FCM nicht geht.
+  static Future<void> einwilligungSetzen(bool erlaubt) async {
+    await _rufen('einwilligung', {'erlaubt': erlaubt});
+    einwilligung.value = erlaubt ? PushEinwilligung.ja : PushEinwilligung.nein;
+    await standAbfragen();
+  }
+
   /// Einstellung „Immer eigene Verbindung“ (Android).
   static Future<void> wunsch(bool an) async {
     await _rufen('wunsch', {'an': an});
@@ -323,7 +364,10 @@ class RosenwegPush {
     if (!_android) return stand.value;
     try {
       final m = await kanal.invokeMapMethod<Object?, Object?>('stand');
-      if (m != null) stand.value = _ausKotlin(m);
+      if (m != null) {
+        stand.value = _ausKotlin(m);
+        einwilligung.value = einwilligungAusKotlin(m);
+      }
     } on MissingPluginException {
       // Tests
     } catch (e) {

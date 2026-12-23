@@ -69,13 +69,31 @@ object RosenwegPushNativ {
         Zustellung.einrichten(app, Anbindung)
     }
 
-    /** Angemeldet (Dart): Push an, Zustellung pruefen. */
-    fun einschalten(c: Context, kennung: String, api: String, geteilt: Boolean) {
+    /**
+     * Angemeldet (Dart): Push an, Zustellung pruefen.
+     * [einwilligungNoetig]: Fassung aus Google Play - die eigene Verbindung laeuft nur mit
+     * gespeicherter Einwilligung ([einwilligung]); die APK-Fassung bleibt automatisch.
+     */
+    fun einschalten(c: Context, kennung: String, api: String, geteilt: Boolean, einwilligungNoetig: Boolean = false) {
         prefs(c).edit().putBoolean("eingeschaltet", true).putBoolean("angemeldet", true)
-            .putString("kennung", kennung).putString("api", api.trimEnd('/')).putBoolean("geteilt", geteilt).apply()
+            .putString("kennung", kennung).putString("api", api.trimEnd('/')).putBoolean("geteilt", geteilt)
+            .putBoolean("einwilligung_noetig", einwilligungNoetig).apply()
         einrichten(c)
         Zustellung.pruefen(c)
     }
+
+    /**
+     * Antwort auf die Frage der Play-Fassung (Stefan 22.12.2026): darf die App bei Ausfall von
+     * FCM eine eigene Verbindung offen halten? Gespeichert als "ja"/"nein"; ohne Antwort gilt nein.
+     */
+    fun einwilligung(c: Context, erlaubt: Boolean) {
+        prefs(c).edit().putString("einwilligung", if (erlaubt) "ja" else "nein").apply()
+        einrichten(c)
+        Zustellung.pruefen(c)
+    }
+
+    /** Darf die eigene Verbindung laufen? Play-Fassung: nur mit Einwilligung "ja". */
+    internal fun eigeneVerbindungErlaubt(noetig: Boolean, antwort: String?): Boolean = !noetig || antwort == "ja"
 
     /** Abgemeldet (Dart): keine eigene Verbindung mehr. */
     fun ausschalten(c: Context) {
@@ -93,6 +111,8 @@ object RosenwegPushNativ {
         "eigen" to Zustellung.eigen(c),
         "wunsch" to Zustellung.wunsch(c),
         "playDienste" to Zustellung.playDiensteDa(c),
+        "einwilligungNoetig" to prefs(c).getBoolean("einwilligung_noetig", false),
+        "einwilligung" to prefs(c).getString("einwilligung", null),
     )
 
     // ─── Anbindung an das Modul zustellung (laeuft im Hintergrund) ──────────
@@ -101,6 +121,8 @@ object RosenwegPushNativ {
         override fun angemeldet(c: Context): Boolean {
             val p = prefs(c)
             if (!p.getBoolean("angemeldet", false)) return false
+            // Play-Fassung ohne Einwilligung: fuer die eigene Verbindung wie abgemeldet - sie startet nie
+            if (!eigeneVerbindungErlaubt(p.getBoolean("einwilligung_noetig", false), p.getString("einwilligung", null))) return false
             // eigenes Handy: commons-rosenweg weiss es selbst (auch nach Abmelden ohne Dart)
             return p.getBoolean("geteilt", false) || RosenwegAnmeldung.angemeldet(c)
         }
@@ -277,7 +299,11 @@ class PushKanal(private val c: Context, messenger: BinaryMessenger) : MethodChan
             "einschalten" -> {
                 val app = call.argument<String>("app") ?: return result.error("argument", "app fehlt", null)
                 RosenwegPushNativ.einschalten(c, app, call.argument<String>("api") ?: "https://rosenweg4303.ch",
-                    call.argument<Boolean>("geteilt") ?: false)
+                    call.argument<Boolean>("geteilt") ?: false, call.argument<Boolean>("einwilligungNoetig") ?: false)
+                result.success(true)
+            }
+            "einwilligung" -> {
+                RosenwegPushNativ.einwilligung(c, call.argument<Boolean>("erlaubt") ?: false)
                 result.success(true)
             }
             "ausschalten" -> {
