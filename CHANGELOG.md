@@ -1,3 +1,23 @@
+## 0.21.0 – Fassung aus Google Play: eigene Verbindung nur mit Einwilligung
+
+Entscheid Stefan 22.12.2026 (Store-Entscheid 5): Die Fassung aus Google Play fragt beim ersten
+Start **einmal**, ob die App bei Ausfall von Google (FCM) eine eigene Verbindung zum
+Rosenweg-Server offen halten darf.
+
+- **Play-Fassung, Android** (`ROSENWEG_PLAY`): ohne Antwort oder bei „Nein“ startet die eigene
+  Verbindung nie (ohne FCM bleibt die Abfrage alle 15 Minuten). Bei „Ja“ gilt die bisherige
+  Automatik: nur solange FCM nicht geht, danach wieder aus.
+- **APK-Fassung** (Rosenweg /apps, geteilte Telefone, Stationen), iOS, Desktop: unverändert, keine Frage.
+- `RosenwegPush.einwilligung` (`PushEinwilligung` offen/ja/nein, `null` wo nicht nötig),
+  `RosenwegPush.einwilligungSetzen(bool)`; `rosenwegStarten` zeigt die Frage von selbst, wenn
+  `push:` gesetzt ist (`PushEinwilligungFrage`). Für die Einstellungen der Apps:
+  `PushEinwilligungSchalter` (unsichtbar, wo es keine Einwilligung braucht).
+- **Android-Plugin:** `Push.kt` – `einschalten` nimmt `einwilligungNoetig`, neuer Aufruf
+  `einwilligung`; ohne Einwilligung gilt die App für das Modul `zustellung` wie abgemeldet
+  (derselbe Weg, über den „Abmelden“ die eigene Verbindung beendet).
+- Apps brauchen nichts zu ändern außer der Basis-Version. Apps mit eigenem Zustellweg
+  (`Zustellweg.kt`, z. B. der Messenger) sind davon nicht erfasst.
+
 ## 0.20.1 – Logo-Rot statt Altrosa
 
 - **Farben:** Grundton der Apps ohne Gruppenfarbe ist jetzt das Logo-Rot `#D32F2F` mit

@@ -16,6 +16,7 @@ import 'anmeldeschirm.dart';
 import 'bausteine.dart';
 import 'darstellung.dart';
 import 'farben.dart';
+import 'push_einwilligung.dart';
 import 'rechte_bausteine.dart';
 import 'vorfuehrung.dart';
 
@@ -261,7 +262,8 @@ void rosenwegStarten(RosenwegApp app, Widget Function(RosenwegSitzung sitzung) i
       a.starten();
       runApp(RosenwegRahmen(
         sitzung: s!,
-        inhalt: (_) => inhalt(s!),
+        // Play-Fassung: einmal nach der eigenen Verbindung fragen (push_einwilligung.dart); sonst unsichtbar
+        inhalt: (_) => push != null && !s!.festerTransport ? PushEinwilligungFrage(kind: inhalt(s!)) : inhalt(s!),
         aktualisierung: a,
         ohneAnmeldung: ohne == null ? null : (_) => ohne(s!),
         darstellung: darstellung,

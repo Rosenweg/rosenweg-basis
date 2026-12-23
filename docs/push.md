@@ -39,6 +39,22 @@ Dazu einmal je App (Android):
 4. Play-Konsole: Erklärung für den Vordergrund-Dienst `specialUse` (Vorlage: clock-rosenweg
    `docs/play-richtlinien.md`), weil die Basis jetzt den Dienst `ZustellungDienst` mitbringt.
 
+## Fassung aus Google Play: Einwilligung
+
+Seit 0.21.0 (Entscheid Stefan 22.12.2026). In der Play-Fassung (`ROSENWEG_PLAY`, Android) läuft
+die eigene Verbindung nur mit Einwilligung der Person:
+
+- Nach der ersten Anmeldung fragt die App **einmal** „Meldungen auch ohne Google?“
+  (`PushEinwilligungFrage`, von `rosenwegStarten` eingehängt). Die Antwort liegt in den
+  Einstellungen des Android-Plugins (`einwilligung` = `ja`/`nein`).
+- Ohne Antwort oder bei „Nein“: `Anbindung.angemeldet()` meldet dem Modul `zustellung` „nicht
+  angemeldet“ – es gibt keinen Vordergrund-Dienst und keine MQTT-Verbindung. FCM ist davon
+  unberührt; fällt es aus, bleibt die Abfrage alle 15 Minuten.
+- Bei „Ja“: wie unten beschrieben – eigene Verbindung nur, solange FCM nicht geht, und wieder
+  aus, sobald FCM geht.
+- Später ändern: `PushEinwilligungSchalter` in die Einstellungen der App setzen.
+- APK-Fassung, iOS, Desktop: keine Frage, Verhalten wie bisher.
+
 ## Was passiert
 
 ```

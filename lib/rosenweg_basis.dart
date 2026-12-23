@@ -70,6 +70,7 @@ export 'src/oberflaeche/rahmen.dart';
 export 'src/oberflaeche/rechte_bausteine.dart';
 export 'src/oberflaeche/scanner.dart';
 export 'src/oberflaeche/wochenraster.dart';
+export 'src/oberflaeche/push_einwilligung.dart';
 export 'src/oberflaeche/vorfuehrung.dart';
 export 'src/oberflaeche/warnkarte.dart';
 export 'src/oberflaeche/tabelle_ansicht.dart';

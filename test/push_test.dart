@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import 'dart:async';
 
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rosenweg_basis/rosenweg_basis.dart';
@@ -208,6 +209,112 @@ void main() {
       expect(rufe.last.method, 'ausschalten');
       expect(RosenwegPush.stand.value, PushStand.aus);
       p.loesen();
+    });
+  });
+
+  group('Einwilligung in die eigene Verbindung (Fassung aus Google Play)', () {
+    late List<MethodCall> rufe;
+    late Map<String, Object?> kotlinStand;
+
+    setUp(() {
+      rufe = [];
+      kotlinStand = {'grund': null, 'eigen': false, 'einwilligungNoetig': true, 'einwilligung': null};
+      RosenwegPush.stand.value = PushStand.aus;
+      RosenwegPush.einwilligung.value = null;
+      RosenwegPush.einwilligungNoetigFuerTests = true;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(_kanal, (c) async {
+        rufe.add(c);
+        if (c.method == 'stand') return kotlinStand;
+        if (c.method == 'einwilligung') kotlinStand = {...kotlinStand, 'einwilligung': c.arguments['erlaubt'] == true ? 'ja' : 'nein'};
+        return true;
+      });
+    });
+
+    tearDown(() {
+      RosenwegPush.einwilligungNoetigFuerTests = null;
+      RosenwegPush.einwilligung.value = null;
+      RosenwegPlattform.plattformFuerTests = null;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(_kanal, null);
+    });
+
+    test('Stand aus Kotlin lesen', () {
+      expect(einwilligungAusKotlin({'einwilligungNoetig': false, 'einwilligung': 'ja'}), isNull);
+      expect(einwilligungAusKotlin({}), isNull);
+      expect(einwilligungAusKotlin({'einwilligungNoetig': true}), PushEinwilligung.offen);
+      expect(einwilligungAusKotlin({'einwilligungNoetig': true, 'einwilligung': 'ja'}), PushEinwilligung.ja);
+      expect(einwilligungAusKotlin({'einwilligungNoetig': true, 'einwilligung': 'nein'}), PushEinwilligung.nein);
+      expect(einwilligungAusKotlin({'einwilligungNoetig': true, 'einwilligung': 'unsinn'}), PushEinwilligung.offen);
+    });
+
+    test('Play: einschalten meldet Kotlin, dass es eine Einwilligung braucht; Antwort wird gespeichert', () async {
+      // Sitzung vor dem Umschalten der Plattform (wie oben in start)
+      final s = RosenwegSitzung(_app, transport: _Server());
+      RosenwegPlattform.plattformFuerTests = TargetPlatform.android;
+      final p = RosenwegPush(firebase: _Firebase());
+      p.anbinden(s);
+      await s.starten();
+      await _warten();
+      final ein = rufe.firstWhere((c) => c.method == 'einschalten');
+      expect(ein.arguments['einwilligungNoetig'], true);
+      expect(RosenwegPush.einwilligung.value, PushEinwilligung.offen);
+      await RosenwegPush.einwilligungSetzen(false);
+      expect(rufe.lastWhere((c) => c.method == 'einwilligung').arguments, {'erlaubt': false});
+      expect(RosenwegPush.einwilligung.value, PushEinwilligung.nein);
+      await RosenwegPush.einwilligungSetzen(true);
+      expect(RosenwegPush.einwilligung.value, PushEinwilligung.ja);
+      p.loesen();
+    });
+
+    test('APK-Fassung: keine Einwilligung noetig, Aufruf wie bisher', () async {
+      RosenwegPush.einwilligungNoetigFuerTests = false;
+      kotlinStand = {'grund': null, 'eigen': false};
+      // Sitzung vor dem Umschalten der Plattform (wie oben in start)
+      final s = RosenwegSitzung(_app, transport: _Server());
+      RosenwegPlattform.plattformFuerTests = TargetPlatform.android;
+      final p = RosenwegPush(firebase: _Firebase());
+      p.anbinden(s);
+      await s.starten();
+      await _warten();
+      expect(rufe.firstWhere((c) => c.method == 'einschalten').arguments, {'app': 'ch.rosenweg4303.probe', 'api': 'https://rosenweg4303.ch', 'geteilt': false});
+      expect(RosenwegPush.einwilligung.value, isNull);
+      p.loesen();
+    });
+
+    testWidgets('Frage erscheint einmal, solange die Antwort offen ist; Ja wird gespeichert', (t) async {
+      RosenwegPlattform.plattformFuerTests = TargetPlatform.android;
+      await t.pumpWidget(const MaterialApp(home: PushEinwilligungFrage(kind: Scaffold(body: Text('Inhalt')))));
+      expect(find.text(pushEinwilligungTitel), findsNothing);
+      RosenwegPush.einwilligung.value = PushEinwilligung.offen;
+      await t.pumpAndSettle();
+      expect(find.text(pushEinwilligungTitel), findsOneWidget);
+      expect(find.text('Nein'), findsOneWidget);
+      await t.tap(find.text('Ja, erlauben'));
+      await t.pumpAndSettle();
+      expect(find.text(pushEinwilligungTitel), findsNothing);
+      expect(rufe.where((c) => c.method == 'einwilligung').single.arguments, {'erlaubt': true});
+      expect(RosenwegPush.einwilligung.value, PushEinwilligung.ja);
+      // kein zweites Mal, auch wenn der Stand nochmals «offen» meldet
+      RosenwegPush.einwilligung.value = PushEinwilligung.offen;
+      await t.pumpAndSettle();
+      expect(find.text(pushEinwilligungTitel), findsNothing);
+    });
+
+    testWidgets('Frage mit Nein: gespeichert, nie eigene Verbindung; Schalter zeigt den Stand', (t) async {
+      RosenwegPlattform.plattformFuerTests = TargetPlatform.android;
+      RosenwegPush.einwilligung.value = PushEinwilligung.offen;
+      await t.pumpWidget(const MaterialApp(home: PushEinwilligungFrage(kind: Scaffold(body: PushEinwilligungSchalter()))));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Nein'));
+      await t.pumpAndSettle();
+      expect(rufe.where((c) => c.method == 'einwilligung').single.arguments, {'erlaubt': false});
+      expect(t.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isFalse);
+      await t.tap(find.byType(SwitchListTile));
+      await t.pumpAndSettle();
+      expect(RosenwegPush.einwilligung.value, PushEinwilligung.ja);
+      // wo es keine Einwilligung braucht, ist der Schalter weg
+      RosenwegPush.einwilligung.value = null;
+      await t.pumpAndSettle();
+      expect(find.byType(SwitchListTile), findsNothing);
     });
   });
 
