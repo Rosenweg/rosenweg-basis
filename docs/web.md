@@ -65,7 +65,7 @@ flutter build web --release --base-href /app/<kurzname>/
 Kurzname = `app` ohne `rosenweg-` (Eingang `web_name` zum Überschreiben). Er
 hängt `?v=<version>-<laufnummer>` an `flutter_bootstrap.js` und `main.dart.js`
 und legt `rosenweg-web.json` (App, Version, Commit) dazu. Ergebnis:
-`<app>-web.tar.gz` am Release (und in `SHA256SUMS`).
+`<app>-web.tar.gz` am Release (und in `SHA256SUMS`). Bei einem Pull Request liegt dasselbe Archiv drei Tage als Artefakt `<app>-web-pr` am Lauf (zum Durchklicken vor dem Mischen).
 
 CanvasKit (Zeichenmotor, rund 16 MB) wird nur einmal ausgeliefert: der Job
 setzt `canvasKitBaseUrl` in `flutter_bootstrap.js` auf

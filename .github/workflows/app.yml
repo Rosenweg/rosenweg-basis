@@ -840,6 +840,17 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      # Pull Request: dasselbe Archiv kurz aufbewahren, zum Durchklicken vor dem Mischen
+      # (auf den Arbeitsknoten reicht der Speicher fuer `flutter build web` nicht). Enthaelt
+      # nur, was nach dem Ausrollen ohnehin oeffentlich unter /app/<name>/ liegt.
+      - uses: actions/upload-artifact@v7
+        if: needs.version.outputs.artefakte != 'true' && github.event_name == 'pull_request'
+        with:
+          name: ${{ inputs.app }}-web-pr
+          path: ${{ inputs.ordner }}/ausgabe/*.tar.gz
+          if-no-files-found: error
+          retention-days: 3
+
       - name: Dateien an den Runner-Benutzer zurueckgeben
         if: always()
         run: |
