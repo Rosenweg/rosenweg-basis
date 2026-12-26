@@ -1,3 +1,14 @@
+## 0.21.1 – Anrede «Sie»
+
+Entscheid Stefan 26.12.2026: Alle Rosenweg-Apps sprechen Nutzer per «Sie» an. Die gemeinsamen
+Texte der Basis sind umgestellt (17 Texte): Anmeldeschirm (QR-Hinweise, Karte am iPhone,
+App-Anmeldung), «Berechtigung fehlt», Bestätigung heikler Aktionen per E-Mail, «Änderungen
+verwerfen?», Schalter «Im Infobereich bleiben», Fehlertexte der Karten-Anmeldung.
+
+- Reine Textänderung, keine neue API. Apps brauchen nur die Basis-Version zu heben.
+- Bis eine App ihre eigenen Texte umgestellt hat, ist die Anrede dort gemischt.
+- Neue Texte in der Sie-Form schreiben.
+
 ## 0.21.0 – Fassung aus Google Play: eigene Verbindung nur mit Einwilligung
 
 Entscheid Stefan 22.12.2026 (Store-Entscheid 5): Die Fassung aus Google Play fragt beim ersten

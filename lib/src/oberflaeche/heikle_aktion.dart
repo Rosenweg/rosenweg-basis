@@ -198,7 +198,7 @@ class BestaetigungsBand extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              anzahl == 1 ? '1 Aktion wartet auf deine Bestätigung per E-Mail.' : '$anzahl Aktionen warten auf deine Bestätigung per E-Mail.',
+              anzahl == 1 ? '1 Aktion wartet auf Ihre Bestätigung per E-Mail.' : '$anzahl Aktionen warten auf Ihre Bestätigung per E-Mail.',
               style: TextStyle(color: f.onPrimaryContainer),
             ),
           ),

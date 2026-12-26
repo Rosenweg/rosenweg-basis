@@ -34,9 +34,9 @@ class DesktopMeldungenSchalter extends StatelessWidget {
             title: Text(titel),
             subtitle: Text(
               d.autostartMoeglich
-                  ? 'Die App startet beim Anmelden im Hintergrund und bleibt im Infobereich, auch wenn du das Fenster schliesst. '
+                  ? 'Die App startet beim Anmelden im Hintergrund und bleibt im Infobereich, auch wenn Sie das Fenster schliessen. '
                       'Alle 15 Minuten fragt sie nach Neuem und meldet es. Ausschalten: Symbol im Infobereich, „Beenden“.'
-                  : 'Die App bleibt im Infobereich, auch wenn du das Fenster schliesst, und meldet Neues.'
+                  : 'Die App bleibt im Infobereich, auch wenn Sie das Fenster schliessen, und meldet Neues.'
                       '${mac ? ' Damit sie beim Anmelden von selbst startet, füge sie unter Systemeinstellungen > Allgemein > Anmeldeobjekte hinzu.' : ''}',
             ),
             value: ein,

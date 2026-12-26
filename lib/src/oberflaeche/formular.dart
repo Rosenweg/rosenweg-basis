@@ -189,7 +189,7 @@ class _RosenwegFormularState extends State<RosenwegFormular> {
       WidgetsBinding.instance.scheduleFrame();
       return;
     }
-    final ja = await frage(context, 'Änderungen verwerfen?', 'Du hast Änderungen, die noch nicht gespeichert sind.',
+    final ja = await frage(context, 'Änderungen verwerfen?', 'Sie haben Änderungen, die noch nicht gespeichert sind.',
         ja: 'Verwerfen', gefaehrlich: true);
     if (ja && mounted) {
       _s._setzen(geaendert: false);

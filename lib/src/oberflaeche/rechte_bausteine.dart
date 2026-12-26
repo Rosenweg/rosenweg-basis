@@ -117,8 +117,8 @@ class KeineBerechtigungAnzeige extends StatelessWidget {
   /// Eigener Satz statt des allgemeinen (z. B. Text der API).
   final String? text;
 
-  static const standardText = 'Für diesen Bereich fehlt dir die Berechtigung. '
-      'Wenn du sie brauchst, melde dich bei der Technik oder beim Ausschuss.';
+  static const standardText = 'Für diesen Bereich fehlt Ihnen die Berechtigung. '
+      'Wenn Sie sie brauchen, melden Sie sich bitte bei der Technik oder beim Ausschuss.';
 
   @override
   Widget build(BuildContext context) {
@@ -242,7 +242,7 @@ Future<void> zeigeEmailBestaetigung(BuildContext context, BestaetigungPerEmail e
       content: Text([
         e.text,
         if (zeit != null) 'Der Link gilt bis $zeit Uhr.',
-        'Mit der Karte angemeldet braucht diese Aktion deine Bestätigung. Mit dem Rosenweg-Konto angemeldet geht sie sofort.',
+        'Mit der Karte angemeldet braucht diese Aktion Ihre Bestätigung. Mit dem Rosenweg-Konto angemeldet geht sie sofort.',
       ].join('\n\n')),
       actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Verstanden'))],
     ),
