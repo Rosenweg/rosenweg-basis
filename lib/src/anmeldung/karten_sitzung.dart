@@ -120,10 +120,10 @@ class KartenSitzung implements Zugangsquelle {
   Future<void> mitQr(String inhalt) {
     final t = inhalt.trim();
     if (t.startsWith(qrPraefixTelefon)) {
-      throw KartenFehler('Das ist der QR für geteilte Telefone. Wähle auf rosenweg4303.ch/smartphones „App auf eigenem Handy“.');
+      throw KartenFehler('Das ist der QR für geteilte Telefone. Wählen Sie auf rosenweg4303.ch/smartphones „App auf eigenem Handy“.');
     }
     if (!t.startsWith(qrPraefix)) {
-      throw KartenFehler('Das ist kein Rosenweg-Anmelde-QR. Öffne rosenweg4303.ch/smartphones und wähle „App auf eigenem Handy“.');
+      throw KartenFehler('Das ist kein Rosenweg-Anmelde-QR. Öffnen Sie rosenweg4303.ch/smartphones und wählen Sie „App auf eigenem Handy“.');
     }
     return _anmelden('/api/apps/qr-anmelden', {'token': t}, SitzungsArt.qr);
   }

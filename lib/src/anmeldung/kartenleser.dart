@@ -214,5 +214,5 @@ class IosKartenleser implements Kartenleser {
   Stream<String> lauschen() => const Stream.empty();
 
   @override
-  Future<String?> einmalLesen() => RosenwegPlattform.iosKarteLesen('Halte die Rosenweg-Karte oben an die Rückseite des iPhones.');
+  Future<String?> einmalLesen() => RosenwegPlattform.iosKarteLesen('Halten Sie die Rosenweg-Karte oben an die Rückseite des iPhones.');
 }

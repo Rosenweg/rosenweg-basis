@@ -95,7 +95,7 @@ class BestaetigungPerEmail extends ApiFehler {
   static String _hinweis(Object? j) {
     final h = j is Map ? j['hinweis'] : null;
     if (h is String && h.isNotEmpty) return h;
-    return 'Bitte bestätige die Aktion in der E-Mail, die wir dir geschickt haben.';
+    return 'Bitte bestätigen Sie die Aktion in der E-Mail, die wir Ihnen geschickt haben.';
   }
 
   /// Kennung der wartenden Aktion (`kb_…`).

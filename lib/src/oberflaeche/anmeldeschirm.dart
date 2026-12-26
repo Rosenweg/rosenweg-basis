@@ -245,8 +245,8 @@ class _AnmeldeSchirmZustand extends State<RosenwegAnmeldeSchirm> {
     final t = inhalt.trim();
     if (!t.startsWith(KartenSitzung.qrPraefix)) {
       setState(() => _meldung = t.startsWith(KartenSitzung.qrPraefixTelefon)
-          ? 'Das ist der QR für geteilte Telefone. Wähle auf $_qrSeite „App auf eigenem Handy“.'
-          : 'Das ist kein Rosenweg-Anmelde-QR. Öffne $_qrSeite und wähle „App auf eigenem Handy“.');
+          ? 'Das ist der QR für geteilte Telefone. Wählen Sie auf $_qrSeite „App auf eigenem Handy“.'
+          : 'Das ist kein Rosenweg-Anmelde-QR. Öffnen Sie $_qrSeite und wählen Sie „App auf eigenem Handy“.');
       return;
     }
     _ablauf(['QR-Code prüfen', 'Anmeldung für $appName'], 'QR-Code erkannt', () => karte!.mitQr(t));
@@ -476,7 +476,7 @@ class _AnmeldeSchirmZustand extends State<RosenwegAnmeldeSchirm> {
     final mitKarte = k != null && leser != null && _leserDa;
     final mitQr = k != null && _qrDa;
     final hinweis = <String>[
-      if (mitKarte && ios) 'Tippe „Rosenweg-Karte lesen“ und halte die Karte oben an die Rückseite des iPhones.',
+      if (mitKarte && ios) 'Tippen Sie auf „Rosenweg-Karte lesen“ und halten Sie die Karte oben an die Rückseite des iPhones.',
       if (mitQr && ios) '„QR-Code scannen“: Anmelde-QR von $_qrSeite auf einem anderen Gerät.',
       if (mitQr && desktop && !_handyOffen) '„Mit dem Handy anmelden“: QR-Code mit dem Handy scannen und im Portal bestätigen.',
     ];
@@ -531,7 +531,7 @@ class _AnmeldeSchirmZustand extends State<RosenwegAnmeldeSchirm> {
             textAlign: TextAlign.center,
             style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold, letterSpacing: 3)),
         const SizedBox(height: 10),
-        _text('Scanne den Code mit der Kamera deines Handys.\nIm Portal „Anmelden“ bestätigen – fertig.',
+        _text('Scannen Sie den Code mit der Kamera Ihres Handys.\nIm Portal „Anmelden“ bestätigen – fertig.',
             groesse: 14, farbe: f.hell),
         const SizedBox(height: 6),
         _text(rest.isNegative ? 'wird erneuert …' : 'gültig noch $m:${sek.toString().padLeft(2, '0')}',
@@ -634,9 +634,9 @@ class AnmeldungKarte extends StatelessWidget {
             AnmeldeArt.geteiltesTelefon =>
               'An- und abmelden geht am Sperrbildschirm des Telefons. Die App nutzt die Person, die dort angemeldet ist.',
             AnmeldeArt.kerberos =>
-              'Gilt nur für ${sitzung.app.name}. An diesem Computer meldet dich die App beim nächsten Start wieder von selbst an.',
+              'Gilt nur für ${sitzung.app.name}. An diesem Computer meldet Sie die App beim nächsten Start wieder von selbst an.',
             AnmeldeArt.karte || AnmeldeArt.qr || AnmeldeArt.handy =>
-              'Gilt nur für ${sitzung.app.name} auf diesem Gerät. Alle Geräte siehst und beendest du im Portal unter Profil → App-Anmeldungen.',
+              'Gilt nur für ${sitzung.app.name} auf diesem Gerät. Alle Geräte sehen und beenden Sie im Portal unter Profil → App-Anmeldungen.',
             AnmeldeArt.konto => 'Gilt nur für ${sitzung.app.name}. Andere Rosenweg-Apps melden sich selbst an.',
             AnmeldeArt.begleitApp =>
               'Angemeldet über Rosenweg Anmeldung – für alle Rosenweg-Apps auf diesem Handy. Abmelden geht in der App „Rosenweg Anmeldung“.',
