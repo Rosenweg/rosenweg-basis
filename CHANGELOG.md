@@ -1,4 +1,4 @@
-## Unveröffentlicht
+## 0.22.0 – Überholte Benachrichtigungen verschwinden
 
 - **`AktiveMeldungen`** (`HintergrundKontext.meldungen(bereich)`): merkt sich gezeigte
   Benachrichtigungen und entfernt still, was nach einer gelungenen Abfrage nicht mehr gilt
