@@ -35,6 +35,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:workmanager/workmanager.dart';
 
+import 'aktive_meldungen.dart';
 import 'benachrichtigung.dart';
 import 'konfig.dart';
 import 'protokoll.dart';
@@ -55,6 +56,9 @@ class HintergrundKontext {
   /// true = vom System gestartet (App geschlossen); false = die laufende
   /// App fragt selbst (Desktop, [BeimOeffnen]).
   final bool imHintergrund;
+
+  /// Benachrichtigungen, die verschwinden, wenn ihr Vorgang nicht mehr gilt.
+  AktiveMeldungen meldungen(String bereich) => AktiveMeldungen(speicher, bereich);
 }
 
 typedef Abfrage = Future<void> Function(HintergrundKontext kontext);

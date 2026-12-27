@@ -84,6 +84,13 @@ Der Stand steht in `RosenwegPush.stand` (`PushStand.text`, z. B. „Meldungen: G
 „Meldungen: eigene Verbindung (offline)“). `RosenwegPush.wunsch(true)` = Einstellung „Immer eigene
 Verbindung“.
 
+### Abräumen, was nicht mehr gilt
+
+Der Server stösst auch bei **Erledigung** an (gleiche `art`, an alle, die die Meldung bekommen
+haben konnten – auch an Personen, die nicht mehr zuständig sind). Die App fragt ab, und
+`AktiveMeldungen.abgleichen` entfernt die Benachrichtigung still. Der Weg ist für FCM und die eigene
+Verbindung derselbe. Grenzen je Plattform: `lib/src/aktive_meldungen.dart`.
+
 ## Plattformen
 
 | Plattform | Weg |
