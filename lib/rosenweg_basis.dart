@@ -22,6 +22,7 @@ library;
 
 export 'src/aktualisierung.dart';
 export 'src/anmeldung/android_konto.dart';
+export 'src/aktive_meldungen.dart';
 export 'src/benachrichtigung.dart';
 export 'src/desktop_meldungen.dart';
 export 'src/erinnerungen.dart';

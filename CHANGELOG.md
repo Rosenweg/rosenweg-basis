@@ -1,3 +1,10 @@
+## Unveröffentlicht
+
+- **`AktiveMeldungen`** (`HintergrundKontext.meldungen(bereich)`): merkt sich gezeigte
+  Benachrichtigungen und entfernt still, was nach einer gelungenen Abfrage nicht mehr gilt
+  (Entscheid Stefan 27.12.2026). Nur Erweiterung, bestehende Apps laufen unverändert.
+  Windows: Entfernen geht nur bei MSIX-Installation (Grenze von `flutter_local_notifications`).
+
 ## 0.21.1 – Anrede «Sie»
 
 Entscheid Stefan 26.12.2026: Alle Rosenweg-Apps sprechen Nutzer per «Sie» an. Die gemeinsamen
