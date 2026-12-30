@@ -1720,7 +1720,7 @@ jobs:
             "" \
             "${hinweis:+**Achtung:** $hinweis}" \
             "" \
-            "Mit dem Label \`paket-update\` laedt \`paket-hochladen.yml\` das .deb auf den PXE-Server (CT 135) und meldet das hier. **Erst danach mergen**, dann wie gewohnt ausrollen (erst test, dann main)." \
+            "Mit dem Label \`paket-update\` laedt \`paket-hochladen.yml\` das .deb auf den PXE-Server (CT 135) und meldet das hier. **Erst danach mergen**: zuerst nur auf die Teststationen, auf alle mit dem Merge von test nach main." \
             "" \
             "Lauf: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID")"
           nummer="$(gh pr list --repo Rosenweg/os-stationen --head "$zweig" --state open --json number -q '.[].number' | head -1)"
@@ -1728,7 +1728,9 @@ jobs:
             gh pr edit "$nummer" --repo Rosenweg/os-stationen --title "$betreff" --body "$text" --add-label paket-update
             echo "::notice::PR #$nummer in os-stationen aktualisiert"
           else
-            gh pr create --repo Rosenweg/os-stationen --base main --head "$zweig" --title "$betreff" --body "$text" --label paket-update
+            # ohne --base: Standardzweig von os-stationen (test, die Teststationen);
+            # fuer alle Stationen erst mit dem Merge von test nach main
+            gh pr create --repo Rosenweg/os-stationen --head "$zweig" --title "$betreff" --body "$text" --label paket-update
           fi
 
   # Windows/macOS/iOS ins bestehende Release, sobald sie fertig sind - auch wenn
